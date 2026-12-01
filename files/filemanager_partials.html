@@ -917,6 +917,19 @@ window.FM_PERM = {
     let shown = true;
     try { shown = localStorage.getItem(KEY) !== 'off'; } catch (e) {}
     const layout = tree.closest('.op-fm-layout');
+    // the wheel over the tree column, the tree or the blank space under it, never scrolls the file list:
+    // the tree scrolls itself if it's long, and at its top or bottom (or when it's too short to scroll) the page stays put
+    layout?.addEventListener('wheel', (e) => {
+        if (!e.deltaY || e.ctrlKey || !layout.classList.contains('has-tree') || getComputedStyle(tree).position !== 'sticky') return;
+        const r = tree.getBoundingClientRect();
+        if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top) return;
+        if (tree.contains(e.target)) {
+            const up = e.deltaY < 0;
+            if ((up && tree.scrollTop <= 0) || (!up && tree.scrollTop + tree.clientHeight >= tree.scrollHeight - 1)) e.preventDefault();
+        } else if (e.clientY > r.bottom) {
+            e.preventDefault();
+        }
+    }, { passive: false });
     // the switch sits in the Columns menu further down the page, so wire it once the page is parsed
     const apply = () => { layout?.classList.toggle('has-tree', shown); const t = document.getElementById('fmTreeToggle'); if (t) t.checked = shown; };
     apply();
