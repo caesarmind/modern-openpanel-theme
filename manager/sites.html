@@ -3,7 +3,7 @@
 {{define "page_tabs"}}{{template "op_page_tabs" .}}{{end}}
 
 {{define "content"}}
-{{/* sites Scan listed as plain PHP or static don't use up the plan limit */}}{{$planSites := 0}}{{range .Groups}}{{range .Sites}}{{if ne .AdminEmail "listed-by-scan"}}{{$planSites = add $planSites 1}}{{end}}{{end}}{{end}}
+{{/* sites Scan listed as plain PHP or static don't use up the plan limit */}}{{$planSites := 0}}{{range .Groups}}{{range .Sites}}{{if and (eq .AdminEmail "listed-by-scan") (or (eq .Type "PHP") (eq .Type "static"))}}{{else}}{{$planSites = add $planSites 1}}{{end}}{{end}}{{end}}
 <!-- START templates/manager/sites.html -->
 <div class="op-content">
     <div class="op-page-head">
