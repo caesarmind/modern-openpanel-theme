@@ -3,24 +3,162 @@
 {{define "page_tabs"}}{{template "op_page_tabs" .}}{{end}}
 
 {{define "content"}}
+{{/* sites Scan listed as plain PHP or static don't use up the plan limit */}}{{$planSites := 0}}{{range .Groups}}{{range .Sites}}{{if and (eq .AdminEmail "listed-by-scan") (or (eq .Type "PHP") (eq .Type "static"))}}{{else}}{{$planSites = add $planSites 1}}{{end}}{{end}}{{end}}
 <!-- START templates/manager/sites.html -->
 <div class="op-content">
     <div class="op-page-head">
         <div>
-            {{if .WebsitesLimit}}<div class="op-eyebrow">{{.SiteCount}} {{.T.Get "of"}} {{.WebsitesLimit}} {{.T.Get "on your plan"}}</div>{{end}}
+            {{if .WebsitesLimit}}<div class="op-eyebrow">{{$planSites}} {{.T.Get "of"}} {{.WebsitesLimit}} {{.T.Get "on your plan"}}</div>{{end}}
             <h1 class="op-title">{{.T.Get "Site Manager"}}</h1>
             <p class="op-meta">{{.T.Get "Every app installed on your domains. Each type opens its own manager."}}</p>
         </div>
-{{if .Groups}}
         <div class="op-actions">
             <button type="button" id="scanForSitesButton" class="op-btn op-btn-ghost">{{template "op_icon" "search"}} {{.T.Get "Scan"}}</button>
-            <a id="sites-new-button" class="op-btn op-btn-primary" href="/auto-installer">{{template "op_icon" "plus"}} {{.T.Get "New Website"}}</a>
+            {{if .Groups}}<a id="sites-new-button" class="op-btn op-btn-primary" href="/auto-installer">{{template "op_icon" "plus"}} {{.T.Get "New Website"}}</a>{{end}}
         </div>
-{{end}}
     </div>
+    <div id="scanForSitesExplain" class="op-alert hidden" style="margin-bottom:12px">{{template "op_icon" "info"}}
+        <span id="scanForSitesIntro">{{.T.Get "This will scan for installations that exist on disk but aren't in Site Manager yet. A CMS it recognises is imported right away, for other PHP and HTML sites you choose which ones to list."}}</span>
+        <span class="op-row" id="scanForSitesIntroActions">
+            <button type="button" id="scanForSitesConfirm" class="op-btn op-btn-sm op-btn-primary">{{.T.Get "Start Scan"}}</button>
+            <button type="button" id="scanForSitesCancel" class="op-btn op-btn-sm op-btn-secondary">{{.T.Get "Cancel"}}</button>
+        </span>
+        <div id="scanForSitesResults" style="display:none;flex:1 1 0;min-width:0">
+            <strong>{{.T.Get "These sites are on disk but not in Site Manager."}}</strong>
+            <div>{{.T.Get "Tick the ones you want listed. They don't count towards your plan's website limit, and the next scan offers the rest again."}}</div>
+            <div id="scanForSitesList" style="display:flex;flex-direction:column;gap:8px;margin:12px 0"></div>
+            <span class="op-row">
+                <button type="button" id="scanForSitesAdd" class="op-btn op-btn-sm op-btn-primary">{{.T.Get "Add selected"}}</button>
+                <button type="button" id="scanForSitesSkip" class="op-btn op-btn-sm op-btn-secondary">{{.T.Get "Not now"}}</button>
+            </span>
+        </div>
+    </div>
+    <script>
+        (function() {
+            const scanButton = document.getElementById("scanForSitesButton");
+            const explainArea = document.getElementById("scanForSitesExplain");
+            const confirmButton = document.getElementById("scanForSitesConfirm");
+            const cancelButton = document.getElementById("scanForSitesCancel");
+            const introParts = [document.getElementById("scanForSitesIntro"), document.getElementById("scanForSitesIntroActions")];
+            const resultsArea = document.getElementById("scanForSitesResults");
+            const listArea = document.getElementById("scanForSitesList");
+            const addButton = document.getElementById("scanForSitesAdd");
+            const skipButton = document.getElementById("scanForSitesSkip");
+            if (!scanButton) return;
+            const typeLabels = { "PHP": {{toJSON (.T.Get "PHP application")}}, "static": {{toJSON (.T.Get "Static website")}} };
+            let reloadWhenDone = false;
+
+            scanButton.addEventListener("click", function() {
+                explainArea.classList.remove("hidden");
+            });
+            // the dashboard's Scan link lands here
+            if (new URLSearchParams(window.location.search).has("scan")) {
+                explainArea.classList.remove("hidden");
+            }
+            cancelButton.addEventListener("click", function() {
+                explainArea.classList.add("hidden");
+            });
+            function leaveScan() {
+                if (reloadWhenDone) { window.location.href = "/sites"; return; }
+                explainArea.classList.add("hidden");
+                resultsArea.style.display = "none";
+                introParts.forEach(function(el) { el.style.display = ""; });
+                confirmButton.disabled = false;
+                confirmButton.textContent = {{toJSON (.T.Get "Start Scan")}};
+            }
+            function showCandidates(candidates) {
+                listArea.replaceChildren();
+                candidates.forEach(function(c) {
+                    const label = document.createElement("label");
+                    label.className = "op-row";
+                    const box = document.createElement("input");
+                    box.type = "checkbox";
+                    box.className = "op-check";
+                    box.checked = true;
+                    box.value = c.site;
+                    const name = document.createElement("strong");
+                    name.textContent = c.site;
+                    const kind = document.createElement("span");
+                    kind.className = "op-muted";
+                    kind.textContent = typeLabels[c.type] || c.type;
+                    label.append(box, name, kind);
+                    listArea.append(label);
+                });
+                introParts.forEach(function(el) { el.style.display = "none"; });
+                resultsArea.style.display = "";
+            }
+            skipButton.addEventListener("click", leaveScan);
+            addButton.addEventListener("click", function() {
+                const body = new URLSearchParams();
+                listArea.querySelectorAll("input:checked").forEach(function(box) { body.append("site", box.value); });
+                if (!body.has("site")) { leaveScan(); return; }
+                addButton.disabled = true;
+                fetch("/sites/scan/add", { method: 'POST', headers: { 'X-CSRF-Token': csrf_token }, body: body })
+                    .then(response => response.json())
+                    .then(result => {
+                        if (result.error || (result.failed && result.failed.length)) {
+                            showToast(result.error || ({{toJSON (.T.Get "Could not list:")}} + " " + result.failed.join(", ")), 'error');
+                        } else if (!result.added || !result.added.length) {
+                            // already listed or gone since the scan
+                            showToast({{toJSON (.T.Get "Nothing was added, those sites are already listed or no longer on disk.")}}, 'warning');
+                        } else {
+                            showToast({{toJSON (.T.Get "Added to Site Manager.")}}, 'success');
+                        }
+                        setTimeout(() => { window.location.href = "/sites"; }, 1500);
+                    })
+                    .catch(error => {
+                        console.error('Error adding scanned sites:', error);
+                        showToast({{toJSON (.T.Get "Error occurred during scan. Try again.")}}, 'error');
+                        addButton.disabled = false;
+                    });
+            });
+            confirmButton.addEventListener("click", function() {
+                confirmButton.disabled = true;
+                confirmButton.textContent = {{toJSON (.T.Get "Scanning...")}};
+                showToast({{toJSON (.T.Get "Scanning started... this may take a while.")}}, 'loading');
+
+                fetch("/sites/scan", { method: 'POST', headers: { 'X-CSRF-Token': csrf_token, 'Accept': 'application/json' } })
+                    .then(response => response.text())
+                    .then(resultText => {
+                        // panels before the pick list answer in plain text
+                        let result = null;
+                        try { result = JSON.parse(resultText); } catch (e) {}
+                        if (!result || !Array.isArray(result.candidates)) {
+                            if (resultText.trim() === "Scan completed. Found installations:") {
+                                showToast({{toJSON (.T.Get "No new installations found.")}}, 'warning');
+                            } else {
+                                showToast(resultText, 'success');
+                            }
+                            setTimeout(() => { window.location.href = "/sites"; }, 1500);
+                            return;
+                        }
+                        reloadWhenDone = result.imported > 0 || result.removed > 0;
+                        if (result.imported > 0 || result.skipped > 0 || result.removed > 0) {
+                            // imports, skipped CMSs and sites whose files are gone
+                            showToast(result.summary, result.skipped > 0 ? 'warning' : 'success');
+                        }
+                        if (result.candidates.length) {
+                            showCandidates(result.candidates);
+                            if (!result.imported && !result.skipped && !result.removed) showToast({{toJSON (.T.Get "Scan finished. Choose which sites to list.")}}, 'success');
+                            return;
+                        }
+                        if (!result.imported && !result.skipped && !result.removed) {
+                            showToast({{toJSON (.T.Get "No new installations found.")}}, 'warning');
+                        }
+                        setTimeout(() => { window.location.href = "/sites"; }, 1500);
+                    })
+                    .catch(error => {
+                        console.error('Error during scan:', error);
+                        showToast({{toJSON (.T.Get "Error occurred during scan. Try again.")}}, 'error');
+                        confirmButton.disabled = false;
+                        confirmButton.textContent = {{toJSON (.T.Get "Start Scan")}};
+                    });
+            });
+        })();
+    </script>
 {{if .Groups}}
 <section class="op-kpis op-sites-kpis" aria-label="{{.T.Get "Summary"}}">
-    <div class="op-kpi"><div class="op-kpi-label">{{template "op_icon" "browser"}} {{.T.Get "Websites"}}</div><div class="op-kpi-value">{{.SiteCount}}{{if .WebsitesLimit}} <small>/ {{.WebsitesLimit}}</small>{{end}}</div>{{if .WebsitesLimit}}<div class="op-progress"><span style="width:{{.WebsitesPct}}%"></span></div>{{else}}<div class="op-kpi-note">{{.T.Get "No limit on your plan"}}</div>{{end}}</div>
+    <div class="op-kpi"><div class="op-kpi-label">{{template "op_icon" "browser"}} {{.T.Get "Websites"}}</div><div class="op-kpi-value">{{if .WebsitesLimit}}{{$planSites}} <small>/ {{.WebsitesLimit}}</small>{{else}}{{.SiteCount}}{{end}}</div>{{if .WebsitesLimit}}<div class="op-progress"><span style="width:{{.WebsitesPct}}%"></span></div>{{else}}<div class="op-kpi-note">{{.T.Get "No limit on your plan"}}</div>{{end}}</div>
     <div class="op-kpi"><div class="op-kpi-label">{{template "op_icon" "apps"}} {{.T.Get "App types"}}</div><div class="op-kpi-value">{{len .Groups}}</div><div class="op-kpi-note">{{.T.Get "Own manager each"}}</div></div>
     <div class="op-kpi"><div class="op-kpi-label">{{template "op_icon" "box"}} {{.T.Get "App containers"}}</div><div class="op-kpi-value">{{.ContainerCount}}</div><div class="op-kpi-note">{{.T.Get "Apps and Docker sites"}}</div></div>
     <div class="op-kpi"><div class="op-kpi-label">{{template "op_icon" "globe"}} {{.T.Get "Domains without a site"}}</div><div class="op-kpi-value">{{len .FreeDomains}}</div><div class="op-kpi-note">{{.T.Get "Ready for an app"}}</div></div>
@@ -130,51 +268,6 @@
             });
     }
 }">
-    <div id="scanForSitesExplain" class="op-alert hidden" style="margin-bottom:12px">{{template "op_icon" "info"}}
-        <span>{{.T.Get "This will scan for installations that exist on disk but aren't in Site Manager yet - files will be scanned, detected, and (if reachable) imported automatically."}}</span>
-        <span class="op-row">
-            <button type="button" id="scanForSitesConfirm" class="op-btn op-btn-sm op-btn-primary">{{.T.Get "Start Scan"}}</button>
-            <button type="button" id="scanForSitesCancel" class="op-btn op-btn-sm op-btn-secondary">{{.T.Get "Cancel"}}</button>
-        </span>
-    </div>
-    <script>
-        (function() {
-            const scanButton = document.getElementById("scanForSitesButton");
-            const explainArea = document.getElementById("scanForSitesExplain");
-            const confirmButton = document.getElementById("scanForSitesConfirm");
-            const cancelButton = document.getElementById("scanForSitesCancel");
-            if (!scanButton) return;
-
-            scanButton.addEventListener("click", function() {
-                explainArea.classList.remove("hidden");
-            });
-            cancelButton.addEventListener("click", function() {
-                explainArea.classList.add("hidden");
-            });
-            confirmButton.addEventListener("click", function() {
-                confirmButton.disabled = true;
-                confirmButton.textContent = {{toJSON (.T.Get "Scanning...")}};
-                showToast({{toJSON (.T.Get "Scanning started... this may take a while.")}}, 'loading');
-
-                fetch("/sites/scan", { method: 'POST', headers: { 'X-CSRF-Token': csrf_token } })
-                    .then(response => response.text())
-                    .then(resultText => {
-                        if (resultText.trim() === "Scan completed. Found installations:") {
-                            showToast({{toJSON (.T.Get "No new installations found.")}}, 'warning');
-                        } else {
-                            showToast(resultText, 'success');
-                        }
-                        setTimeout(() => { window.location.reload(); }, 1500);
-                    })
-                    .catch(error => {
-                        console.error('Error during scan:', error);
-                        showToast({{toJSON (.T.Get "Error occurred during scan. Try again.")}}, 'error');
-                        confirmButton.disabled = false;
-                        confirmButton.textContent = {{toJSON (.T.Get "Start Scan")}};
-                    });
-            });
-        })();
-    </script>
     <div class="op-filter-row op-sites-chips">
         <button type="button" class="op-filter" :class="typeFilter === 'all' && 'is-set'" @click="typeFilter = 'all'">{{.T.Get "All"}} <b class="op-count">{{.SiteCount}}</b></button>
         {{- range $group := .Groups}}
