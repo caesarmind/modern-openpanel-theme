@@ -55,6 +55,18 @@
         <div class="op-page-head">
             <div style="min-width:0">
 
+                {{- /* the file's folder, from the breadcrumbs so panels without the BackHref field render it too */ -}}
+                {{- $backDir := "" -}}
+                {{- range .Breadcrumbs}}{{if not .Last}}{{$backDir = .Path}}{{end}}{{end -}}
+                <!-- shown unless a File Manager tab opened this editor, that case gets the Close button -->
+                {{if or (eq .FilePath "wpcli_themes.txt") (eq .FilePath "wpcli_plugins.txt")}}
+                <a href="/wordpress" id="editorBackLink" class="op-backlink">{{template "op_icon" "arrowleft"}} {{.T.Get "Back to WordPress Manager"}}</a>
+                {{else if eq .FilePath "pagespeed_api_key.txt"}}
+                <a href="/sites" id="editorBackLink" class="op-backlink">{{template "op_icon" "arrowleft"}} {{.T.Get "Back to Site Manager"}}</a>
+                {{else}}
+                <a href="/files{{if $backDir}}/{{$backDir}}{{end}}" id="editorBackLink" class="op-backlink">{{template "op_icon" "arrowleft"}} {{.T.Get "Back to File Manager"}}</a>
+                {{end}}
+
                 {{if eq .FilePath "wpcli_themes.txt"}}
                     <div class="op-wp-title">
                         <h1 class="op-title">{{.T.Get "Edit WordPress Themes Set"}}</h1>
@@ -139,7 +151,8 @@
     const editorType  = '{{.Editor}}';
     const isDark      = document.documentElement.classList.contains('dark');
     const i18n = {
-        unsavedChanges: "{{.T.Get "You have unsaved changes. Leave anyway?"}}",
+        unsavedLost: "{{.T.Get "Your unsaved changes to this file will be lost."}}",
+        leaveTitle: "{{.T.Get "Leave without saving?"}}",
         leave: "{{.T.Get "Leave"}}",
         saved: "{{.T.Get "File saved successfully"}}",
         saveFailed: "{{.T.Get "Error saving file."}}"
@@ -164,6 +177,9 @@
         const closeBtn = document.getElementById('closeWindowButton');
         closeBtn.hidden = false;
         closeBtn.addEventListener('click', () => window.close());
+        // the tab that opened us is still there, so Close is the way back
+        const backLink = document.getElementById('editorBackLink');
+        if (backLink) backLink.hidden = true;
     }
 
     // Ctrl/Cmd+S to save, regardless of which editor backend is active
@@ -391,7 +407,7 @@
         if (!href || href.startsWith('#')) return;
         if (anchor.closest('[x-data]')) return;
         e.preventDefault();
-        const ask = window.opConfirm ? window.opConfirm(i18n.unsavedChanges, { ok: i18n.leave, danger: true }) : Promise.resolve(window.confirm(i18n.unsavedChanges));
+        const ask = window.opConfirm ? window.opConfirm(i18n.unsavedLost, { title: i18n.leaveTitle, ok: i18n.leave, danger: true }) : Promise.resolve(window.confirm(i18n.leaveTitle + '\n\n' + i18n.unsavedLost));
         ask.then((ok) => {
             if (!ok) return;
             isDirty = false;
