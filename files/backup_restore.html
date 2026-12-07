@@ -37,6 +37,7 @@
     summaryItems: [],
     running: false,
     finished: false,
+    keepDbCopy: false,
     downloadOpen: false,
     picker: { open: false, file: '', path: '', dirs: [], files: [], loading: false, error: '', picked: {} },
     downloading: false,
@@ -366,7 +367,13 @@
             this.summaryItems = [{ target: this.tab === 'full' ? 'all' : this.tab, database: '', file: b.file, created: b.created, status: 'pending', message: '' }];
         }
         this.finished = false;
+        this.keepDbCopy = false;
         this.summaryOpen = true;
+    },
+    // only restores that replace a database get the keep a copy option, panels before 2.0.33 always restore without a copy
+    restoresDatabases() {
+        const replacesDB = this.summaryItems.some(i => i.target === 'all' || i.target === 'database');
+        return replacesDB && !!(window.opPanelAtLeast && opPanelAtLeast('2.0.33'));
     },
     // adds every summary item to the account's restore queue, then shows the queue on the overview
     async runRestore() {
@@ -380,6 +387,7 @@
                 formData.append('restore_target', item.target);
                 if (item.database) formData.append('database', item.database);
                 if (item.engine) formData.append('engine', item.engine);
+                if (this.keepDbCopy && (item.target === 'all' || item.target === 'database')) formData.append('keep_db_copy', '1');
                 for (const pick of (item.picks || [])) formData.append('items', pick);
                 const resp = await fetch('/backups/queue', { method: 'POST', body: formData });
                 const data = await resp.json();
@@ -540,6 +548,8 @@
         <span data-step="files">{{.T.Get "Restoring files"}}</span>
         <span data-step="databases">{{.T.Get "Restoring databases"}}</span>
         <span data-step="database">{{.T.Get "Restoring database"}}</span>
+        <span data-step="db_copy">{{.T.Get "Keeping a copy of the current database"}}</span>
+        <span data-step="db_put_back">{{.T.Get "Putting the previous database back"}}</span>
         <span data-step="apply">{{.T.Get "Applying cron jobs, DNS and vhosts"}}</span>
         <span data-step="html">{{.T.Get "Restoring website files"}}</span>
         <span data-step="vhosts">{{.T.Get "Restoring domains"}}</span>
@@ -996,6 +1006,8 @@
                         </template>
                     </ul>
                 </div>
+
+                <label x-show="restoresDatabases() && !finished" class="op-check-row" style="grid-template-columns:auto minmax(0,1fr);align-items:start;cursor:pointer"><input class="op-check" type="checkbox" x-model="keepDbCopy" :disabled="running" style="margin-top:2px"><span><b>{{.T.Get "Keep a copy of the current database and put it back if the restore fails"}}</b><p>{{.T.Get "The restore takes longer and needs free disk space for the copy. Without it, a restore that fails leaves the database incomplete."}}</p></span></label>
             </div>
 
             <div class="flex justify-end gap-2 px-5 py-3">
