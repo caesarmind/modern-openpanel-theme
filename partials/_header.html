@@ -226,10 +226,10 @@
 
                     {{template "search" .}}
 
-                    <!-- light/dark switch, same as the Theme row in the user menu -->
+                    <!-- theme switch, steps light > dark > split, the user menu has all three -->
                     <button type="button" class="op-icon-btn op-theme-btn" aria-label="{{.T.Get "Switch theme"}}" title="{{.T.Get "Switch theme"}}"
-                        onclick="var t = document.getElementById('theme-toggle'); if (t) { t.click(); } else { var d = document.documentElement.classList.toggle('dark'); localStorage.setItem('color-theme', d ? 'dark' : 'light'); }">
-                        <span class="op-theme-moon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z"/></svg></span><span class="op-theme-sun"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7"/></svg></span>
+                        onclick="if (window.opCycleTheme) { opCycleTheme(); } else { var d = document.documentElement.classList.toggle('dark'); localStorage.setItem('color-theme', d ? 'dark' : 'light'); }">
+                        <span class="op-theme-moon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z"/></svg></span><span class="op-theme-sun"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7"/></svg></span><span class="op-theme-split"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M5 4h4v16H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" fill="currentColor"/></svg></span>
                     </button>
                   </div>
                   <!-- END Right Section -->

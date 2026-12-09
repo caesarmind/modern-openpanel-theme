@@ -302,9 +302,9 @@ html.dark, .dark {
   .op-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   @media (width >= 64rem) { .op-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; } }
   .op-kpi { display: flex; flex-direction: column; gap: 6px; min-width: 0; border-radius: var(--op-radius-lg); background: var(--color-panel); padding: 14px 16px; }
-  /* light mode only: white cards get a hairline edge on the slate page, and the sidebar stays dark like in dark mode */
+  /* light mode and split: white cards get a hairline edge on the slate page; split also keeps the sidebar navy */
   :where(html:not(.dark)) :is(.op-card, .op-kpi, .op-surface) { box-shadow: 0 0 0 1px #e4e7ec, 0 1px 2px rgb(16 24 40 / 0.04); }
-  :where(html:not(.dark)) :is(.op-sidebar, .op-panel-sidebar) { --color-page: #161a2b; --color-panel: #20253a; --color-inset: #161a2b; --color-raised: #323852; --color-heading: #ffffff; --color-body: #d3d7e6; --color-muted: #a2a8c0; --color-faint: #6d7390; --color-accent: #8b85ff; --color-accent-text: #b4b0ff; --color-on-accent: #14141f; --color-accent-soft: rgb(139 133 255 / 0.16); color-scheme: dark; background: #161a2b; }
+  :where(html.theme-split) :is(.op-sidebar, .op-panel-sidebar) { --color-page: #161a2b; --color-panel: #20253a; --color-inset: #161a2b; --color-raised: #323852; --color-heading: #ffffff; --color-body: #d3d7e6; --color-muted: #a2a8c0; --color-faint: #6d7390; --color-accent: #8b85ff; --color-accent-text: #b4b0ff; --color-on-accent: #14141f; --color-accent-soft: rgb(139 133 255 / 0.16); color-scheme: dark; background: #161a2b; }
   .op-kpi-label { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--color-muted); }
   .op-kpi-label svg { width: 16px; height: 16px; }
   .op-kpi-value { font-size: 24px; line-height: 30px; font-weight: 600; letter-spacing: -0.02em; color: var(--color-heading); font-variant-numeric: tabular-nums; }
@@ -1260,7 +1260,16 @@ div:has(> main.op-scope) { min-width: 0; }
   .op-theme-btn > span { display: inline-flex; }
   .op-row-title b a.op-site-link { display: inline; color: inherit; text-decoration: none; }
   .op-row-title b a.op-site-link:hover { text-decoration: underline; }
-  html.dark .op-theme-moon, html:not(.dark) .op-theme-sun { display: none; }
+  /* the top bar button shows the current mode */
+  .op-theme-btn > span.op-theme-moon, .op-theme-btn > span.op-theme-sun, .op-theme-btn > span.op-theme-split { display: none; }
+  html.dark .op-theme-btn > span.op-theme-moon, html.theme-split .op-theme-btn > span.op-theme-split, html:not(.dark):not(.theme-split) .op-theme-btn > span.op-theme-sun { display: inline-flex; }
+  /* Light / Dark / Split picker in the user menu */
+  .op-theme-seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--color-inset); box-shadow: inset 0 0 0 1px var(--color-raised); }
+  .op-theme-seg button { all: unset; box-sizing: border-box; width: 28px; height: 24px; display: grid; place-items: center; border-radius: 6px; color: var(--color-muted); cursor: pointer; }
+  .op-theme-seg button:hover { color: var(--color-heading); }
+  .op-theme-seg button[aria-checked="true"] { background: var(--color-panel); color: var(--color-heading); box-shadow: 0 0 0 1px var(--color-raised), 0 1px 2px rgb(0 0 0 / 0.08); }
+  .op-theme-seg button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+  .op-theme-seg svg { width: 16px; height: 16px; }
   .op-score-danger { stroke: var(--color-danger); } .op-score-warning { stroke: var(--color-warning); } .op-score-success { stroke: var(--color-success); } .op-score-none { stroke: var(--color-faint); }
 }
 
@@ -3600,8 +3609,10 @@ textarea.op-input.op-code-area { min-height: 60vh; }
 [x-data*="CacheComponent"] .op-setting-row { flex-wrap: wrap; }
 [x-data*="CacheComponent"] .op-setting-label { white-space: nowrap; }
 
-/* sidebar logo: with a dark logo set, the light one only shows when settings.css gives the sidebar a light background */
+/* sidebar logo: with both set, the light-background one shows in light mode, where the sidebar is light, and when settings.css gives the split sidebar a light background */
 .op-logo .op-logo-on-light { display: none; }
+html:not(.dark):not(.theme-split) .op-logo .op-logo-on-dark { display: none; }
+html:not(.dark):not(.theme-split) .op-logo .op-logo-on-light { display: inline; }
 /* 2.0.28 output.css paints the active sidebar link in fixed cyan in dark mode, follow the accent instead (OpenAdmin's Customize colours) */
 html.dark #sidebar a[data-active="true"] { background-color: var(--color-accent-soft); color: var(--color-accent-text); }
 html.dark #sidebar a[data-active="true"] i { color: var(--color-accent-text); }
