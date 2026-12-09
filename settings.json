@@ -19,21 +19,21 @@
       ]
     },
     {
-      "title": "Sidebar in light mode",
-      "description": "Navy by default. With a light background the sidebar shows the logo for light backgrounds.",
+      "title": "Sidebar in split mode",
+      "description": "Split mode is a light page with this sidebar. Navy by default; with a light background the sidebar shows the logo for light backgrounds. In light mode the sidebar follows the page.",
       "fields": [
         {
           "key": "sidebar_light_bg",
           "label": "Background",
           "default": "#161a2b",
-          "css": ":where(html:not(.dark)) :is(.op-sidebar, .op-panel-sidebar) { background: {{sidebar_light_bg}}; --color-page: {{sidebar_light_bg}}; --color-inset: {{sidebar_light_bg}}; --color-panel: color-mix(in oklab, {{sidebar_light_text}} 9%, {{sidebar_light_bg}}); --color-raised: color-mix(in oklab, {{sidebar_light_text}} 20%, {{sidebar_light_bg}}); --color-muted: color-mix(in oklab, {{sidebar_light_text}} 72%, {{sidebar_light_bg}}); --color-faint: color-mix(in oklab, {{sidebar_light_text}} 45%, {{sidebar_light_bg}}); --color-heading: color-mix(in oklab, {{sidebar_light_text}} 55%, {{sidebar_light_bg.on}}); color-scheme: {{sidebar_light_bg.tone}}; }\nhtml:not(.dark) .op-logo .op-logo-on-dark, html:not(.dark) .op-logo .op-logo-on-light { display: none; }\nhtml:not(.dark) .op-logo .op-logo-on-{{sidebar_light_bg.tone}} { display: inline; }"
+          "css": ":where(html.theme-split) :is(.op-sidebar, .op-panel-sidebar) { background: {{sidebar_light_bg}}; --color-page: {{sidebar_light_bg}}; --color-inset: {{sidebar_light_bg}}; --color-panel: color-mix(in oklab, {{sidebar_light_text}} 9%, {{sidebar_light_bg}}); --color-raised: color-mix(in oklab, {{sidebar_light_text}} 20%, {{sidebar_light_bg}}); --color-muted: color-mix(in oklab, {{sidebar_light_text}} 72%, {{sidebar_light_bg}}); --color-faint: color-mix(in oklab, {{sidebar_light_text}} 45%, {{sidebar_light_bg}}); --color-heading: color-mix(in oklab, {{sidebar_light_text}} 55%, {{sidebar_light_bg.on}}); color-scheme: {{sidebar_light_bg.tone}}; }\nhtml.theme-split .op-logo .op-logo-on-dark, html.theme-split .op-logo .op-logo-on-light { display: none; }\nhtml.theme-split .op-logo .op-logo-on-{{sidebar_light_bg.tone}} { display: inline; }"
         },
         {
           "key": "sidebar_light_text",
           "label": "Text",
           "default": "#d3d7e6",
           "readable_on": "sidebar_light_bg",
-          "css": ":where(html:not(.dark)) :is(.op-sidebar, .op-panel-sidebar) { --color-body: {{sidebar_light_text}}; --color-heading: color-mix(in oklab, {{sidebar_light_text}} 55%, {{sidebar_light_bg.on}}); --color-muted: color-mix(in oklab, {{sidebar_light_text}} 72%, {{sidebar_light_bg}}); --color-faint: color-mix(in oklab, {{sidebar_light_text}} 45%, {{sidebar_light_bg}}); --color-panel: color-mix(in oklab, {{sidebar_light_text}} 9%, {{sidebar_light_bg}}); --color-raised: color-mix(in oklab, {{sidebar_light_text}} 20%, {{sidebar_light_bg}}); }"
+          "css": ":where(html.theme-split) :is(.op-sidebar, .op-panel-sidebar) { --color-body: {{sidebar_light_text}}; --color-heading: color-mix(in oklab, {{sidebar_light_text}} 55%, {{sidebar_light_bg.on}}); --color-muted: color-mix(in oklab, {{sidebar_light_text}} 72%, {{sidebar_light_bg}}); --color-faint: color-mix(in oklab, {{sidebar_light_text}} 45%, {{sidebar_light_bg}}); --color-panel: color-mix(in oklab, {{sidebar_light_text}} 9%, {{sidebar_light_bg}}); --color-raised: color-mix(in oklab, {{sidebar_light_text}} 20%, {{sidebar_light_bg}}); }"
         },
         {
           "key": "sidebar_light_active",
@@ -41,7 +41,7 @@
           "default": "#8b85ff",
           "readable_on": "sidebar_light_bg",
           "min_contrast": 3,
-          "css": ":where(html:not(.dark)) :is(.op-sidebar, .op-panel-sidebar) { --color-accent: {{sidebar_light_active}}; --color-accent-text: {{sidebar_light_active}}; --color-on-accent: {{sidebar_light_active.on}}; --color-accent-soft: color-mix(in srgb, {{sidebar_light_active}} 16%, transparent); }"
+          "css": ":where(html.theme-split) :is(.op-sidebar, .op-panel-sidebar) { --color-accent: {{sidebar_light_active}}; --color-accent-text: {{sidebar_light_active}}; --color-on-accent: {{sidebar_light_active.on}}; --color-accent-soft: color-mix(in srgb, {{sidebar_light_active}} 16%, transparent); }"
         }
       ]
     },
