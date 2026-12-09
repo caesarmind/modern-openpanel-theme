@@ -128,6 +128,8 @@
         const hit = want && this.domains.find((d) => d.DomainURL === want || String(d.DomainID) === want);
         if (hit) this.pickDomain(String(hit.DomainID));
         else if (cfg.preselect && this.domains.length === 1) this.pickDomain(String(this.domains[0].DomainID));
+        // a page can prefill the form once the wizard is up, like the Node.js form after Scan
+        if (cfg.onInit) cfg.onInit(this);
         window.addEventListener('beforeunload', (e) => {
           if (this.phase === 'running') { e.preventDefault(); e.returnValue = this.t.leave; return this.t.leave; }
         });
