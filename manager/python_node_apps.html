@@ -61,6 +61,42 @@
     });
 </script>
 
+{{/* the start command carries the build step only on panels that have Rebuild, so no version check is needed */}}
+{{if or (contains .CustomCmd ".op-rebuild") (contains .CustomCmd ".git/op-built")}}
+<button type="button" id="rebuildButton" class="op-btn op-btn-secondary">{{template "op_icon" "stack"}} {{.T.Get "Rebuild"}}</button>
+
+<script>
+    document.getElementById('rebuildButton').addEventListener('click', function(event) {
+        event.preventDefault();
+        const pm2Id = {{toJSON .Service}};
+        showToast({{toJSON (.T.Get "Rebuild requested, restarting the application. Please wait.")}}, 'loading');
+
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', `/pm2/rebuild/${pm2Id}`, true);
+        xhr.setRequestHeader("X-CSRF-Token", csrf_token);
+        xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+        xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+
+        xhr.onload = function() {
+            if (xhr.status >= 200 && xhr.status < 300) {
+                showToast({{toJSON (.T.Get "Restarted, the build is running. The app answers again when it is done.")}}, 'success');
+                setTimeout(() => { location.reload(); }, 1000);
+            } else {
+                let msg = {{toJSON (.T.Get "Error rebuilding application.")}};
+                try { msg = JSON.parse(xhr.responseText).error || msg; } catch (e) {}
+                showToast(msg, 'error');
+                console.error('Rebuild failed:', xhr.statusText);
+            }
+        };
+        xhr.onerror = function() {
+            showToast({{toJSON (.T.Get "Error rebuilding application.")}}, 'error');
+            console.error('Network error occurred');
+        };
+        xhr.send();
+    });
+</script>
+{{end}}
+
 {{if eq .PM2Status "false"}}
 <button type="button" onclick="startApp(this);" class="op-btn op-btn-primary">{{template "op_icon" "play"}} {{.T.Get "Start"}}</button>
 
