@@ -29,7 +29,8 @@
   };
 
   const ALNUM = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-  const SYM = '!@#$%^&*()-_=+';
+  // no = since the prestashop cli cuts the value there (#1420)
+  const SYM = '!@#$%^&*()-_+';
   function rand(n, set) {
     const a = new Uint32Array(n);
     crypto.getRandomValues(a);

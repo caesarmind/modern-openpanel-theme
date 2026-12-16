@@ -389,7 +389,7 @@ document.addEventListener('DOMContentLoaded', function () {
         })
         .then(res => res.json())
         .then(data => {
-            if (data.message === "Row deleted successfully") {
+            if (!data.error && (data.deleted_row !== undefined || data.message === "Row deleted successfully")) {
                 showToast({{toJSON (.T.Get "Record deleted successfully.")}}, 'success');
                 row.remove();
                 const total = document.getElementById('total_records_count');

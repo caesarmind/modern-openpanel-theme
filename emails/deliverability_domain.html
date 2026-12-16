@@ -10,7 +10,7 @@
     <div>
         <div class="op-eyebrow"><a href="/emails/deliverability" style="color:var(--color-accent-text)">{{.T.Get "Email Deliverability"}}</a></div>
         <h1 class="op-title punycode" style="overflow-wrap:anywhere">{{.Domain}}</h1>
-        <p class="op-meta" x-show="d" x-cloak x-text="bad() ? bad() + ' ' + {{toJSON (.T.Get "of 3 records need fixing. Add the expected values in the DNS zone, changes show up here once DNS updates.")}} : {{toJSON (.T.Get "All three records are published and match this server.")}}"></p>
+        <p class="op-meta" x-show="d && (bad() || allOk())" x-cloak x-text="bad() ? bad() + ' ' + {{toJSON (.T.Get "of 3 records need fixing. Add the expected values in the DNS zone, changes show up here once DNS updates.")}} : {{toJSON (.T.Get "All three records are published and match this server.")}}"></p>
     </div>
     <div class="op-actions">
         <a href="/emails/deliverability" class="op-btn op-btn-secondary">{{template "op_icon" "arrowleft"}} {{.T.Get "All domains"}}</a>
@@ -24,6 +24,8 @@
 </section>
 
 <template x-if="d"><div class="op-col" id="deliverabilityResult">
+    <template x-if="d.dns && d.dns.status === 'external' && (d.dns.nameservers || []).length"><div class="op-alert is-warning">{{template "op_icon" "info"}}<span><span x-text="dnsText()[0]"></span><span class="op-mono" x-text="d.dns.nameservers.join(', ')"></span><span x-text="dnsText()[1]"></span></span></div></template>
+    <template x-if="d.dns && d.dns.status === 'panel' && (d.dns.nameservers || []).length"><p class="op-hint" style="margin:0">{{.T.Get "This server hosts the DNS for this domain, so the records below are published from its DNS zone."}}</p></template>
     <section class="op-kpis op-kpis-3" aria-label="{{.T.Get "Record status"}}">
         <template x-for="k in keys" :key="k"><div class="op-kpi">
             <div class="op-kpi-label" x-text="k.toUpperCase()"></div>
@@ -36,7 +38,7 @@
         <div class="op-card-head"><div><h2 style="display:flex;align-items:center;gap:10px"><span x-text="k.toUpperCase()"></span> <span class="op-status" :class="tone(d[k].status)" x-text="label(d[k].status)"></span></h2><p class="op-meta" x-text="about[k]"></p></div></div>
         <div class="op-deliv-grid">
             <span class="op-label">{{.T.Get "Host"}}</span>
-            <div class="op-row" style="gap:8px;min-width:0"><span class="op-tag op-mono" style="flex:none">TXT</span><div class="op-dv-copy" style="flex:1"><span class="op-mono" x-text="host(k)"></span><button class="op-icon-btn" type="button" @click="copy(host(k))" :aria-label="{{toJSON (.T.Get "Copy")}} + ' ' + k.toUpperCase() + ' host'" title="{{.T.Get "Copy"}}">{{template "op_icon" "copy"}}</button></div></div>
+            <div class="op-row" style="gap:8px;min-width:0"><span class="op-tag op-mono" style="flex:none" x-text="d[k].type || 'TXT'">TXT</span><div class="op-dv-copy" style="flex:1"><span class="op-mono" x-text="host(k)"></span><button class="op-icon-btn" type="button" @click="copy(host(k))" :aria-label="{{toJSON (.T.Get "Copy")}} + ' ' + k.toUpperCase() + ' host'" title="{{.T.Get "Copy"}}">{{template "op_icon" "copy"}}</button></div></div>
             <span class="op-label">{{.T.Get "Expected value"}}</span>
             <div class="op-dv-copy"><span class="op-mono" x-show="d[k].expected" x-text="d[k].expected"></span><span class="op-hint" x-show="!d[k].expected">{{.T.Get "Nothing to add."}}</span><button class="op-icon-btn" type="button" x-show="d[k].expected" @click="copy(d[k].expected)" :aria-label="{{toJSON (.T.Get "Copy")}} + ' ' + k.toUpperCase() + ' value'" title="{{.T.Get "Copy"}}">{{template "op_icon" "copy"}}</button></div>
             <span class="op-label">{{.T.Get "Published now"}}</span>
@@ -44,6 +46,17 @@
         </div>
         <p class="op-hint" style="margin:12px 0 0" x-show="d[k].status === 'wrong_ip'">{{.T.Get "The published record lists a different server IP. Replace it with the expected value."}}</p>
         <p class="op-hint" style="margin:12px 0 0" x-show="d[k].status === 'mismatch'">{{.T.Get "The published record doesn't match what this server expects. Replace it with the expected value."}}</p>
+        <div class="op-row" style="justify-content:space-between;margin-top:12px" x-show="k === 'dkim' && d.dkim_key_missing"><p class="op-hint" style="margin:0">{{.T.Get "This domain has no DKIM key on the mail server yet."}}</p><button type="button" class="op-btn op-btn-primary op-btn-sm" @click="genDkim()" :disabled="genBusy">{{template "op_icon" "key"}} {{.T.Get "Generate DKIM key"}}</button></div>
+    </section></template>
+
+    <template x-if="d.mx && d.mx.status"><section class="op-card" aria-label="{{.T.Get "Incoming mail (MX)"}}">
+        <div class="op-card-head"><div><h2 style="display:flex;align-items:center;gap:10px"><span>{{.T.Get "Incoming mail (MX)"}}</span> <span class="op-status" :class="tone(d.mx.status)" x-text="label(d.mx.status)"></span></h2><p class="op-meta" x-text="mxAbout[d.mx.status] || ''"></p></div></div>
+        <div class="op-deliv-grid">
+            <span class="op-label">{{.T.Get "Host"}}</span>
+            <div class="op-row" style="gap:8px;min-width:0"><span class="op-tag op-mono" style="flex:none" x-text="d.mx.type || 'MX'"></span><div class="op-dv-copy" style="flex:1"><span class="op-mono" x-text="d.mx.name || {{toJSON .Domain}}"></span></div></div>
+            <span class="op-label">{{.T.Get "Published now"}}</span>
+            <div class="op-dv-copy"><span class="op-mono" x-show="d.mx.current" x-text="d.mx.current"></span><span class="op-hint" x-show="!d.mx.current">{{.T.Get "Nothing published yet."}}</span></div>
+        </div>
     </section></template>
 </div></template>
 
@@ -53,12 +66,18 @@
 <script>
 function opDeliverability() {
     return {
-        d: null, err: '', toast: '',
+        d: null, err: '', toast: '', genBusy: false,
         keys: ['spf', 'dkim', 'dmarc'],
         about: {
             spf: {{toJSON (.T.Get "Lists the servers allowed to send mail for this domain.")}},
             dkim: {{toJSON (.T.Get "Signs outgoing mail so receivers can tell it really came from you.")}},
             dmarc: {{toJSON (.T.Get "Tells receivers what to do with mail that fails SPF or DKIM.")}},
+        },
+        // d.mx, d.dns, d.dkim_key_missing and each record's type/name come from 2.0.33/2.0.34+, older panels leave them out
+        mxAbout: {
+            local: {{toJSON (.T.Get "Mail sent to this domain is delivered to this server.")}},
+            remote: {{toJSON (.T.Get "Mail sent to this domain is delivered to another mail server. That is normal if you use an outside mail provider, and it does not affect mail sent from this server. Mailboxes created here only receive mail if an MX record points to this server.")}},
+            none: {{toJSON (.T.Get "The domain has no MX record, so other mail servers deliver to the address of the domain itself.")}},
         },
         load() {
             fetch('/emails/deliverability/{{.Domain}}?output=json')
@@ -66,10 +85,22 @@ function opDeliverability() {
                 .then(data => { if (data && data.spf) this.d = data; else this.err = {{toJSON (.T.Get "Failed to check DNS records.")}}; })
                 .catch(e => { this.err = {{toJSON (.T.Get "Failed to check DNS records.")}}; console.error('Failed to load deliverability status', e); });
         },
-        host(k) { const h = { spf: '', dkim: 'mail._domainkey.', dmarc: '_dmarc.' }[k]; return h + {{toJSON .Domain}}; },
-        tone(st) { return { ok: 'is-success', missing: 'is-danger', mismatch: 'is-warning', wrong_ip: 'is-warning' }[st] || 'is-muted'; },
-        label(st) { return { ok: 'OK', missing: {{toJSON (.T.Get "Missing")}}, mismatch: {{toJSON (.T.Get "Mismatch")}}, wrong_ip: {{toJSON (.T.Get "Wrong IP")}} }[st] || st; },
-        bad() { return this.d ? this.keys.filter(k => this.d[k].status !== 'ok').length : 0; },
+        host(k) { if (this.d && this.d[k] && this.d[k].name) return this.d[k].name; const h = { spf: '', dkim: 'mail._domainkey.', dmarc: '_dmarc.' }[k]; return h + {{toJSON .Domain}}; },
+        tone(st) { return { ok: 'is-success', local: 'is-success', missing: 'is-danger', mismatch: 'is-warning', wrong_ip: 'is-warning' }[st] || 'is-muted'; },
+        label(st) { return { ok: 'OK', missing: {{toJSON (.T.Get "Missing")}}, mismatch: {{toJSON (.T.Get "Mismatch")}}, wrong_ip: {{toJSON (.T.Get "Wrong IP")}}, unverified: {{toJSON (.T.Get "Not verified")}}, local: {{toJSON (.T.Get "This server")}}, remote: {{toJSON (.T.Get "Another server")}}, none: {{toJSON (.T.Get "No MX record")}} }[st] || st; },
+        // "unverified" DKIM (a record but no key to compare) isn't something to fix
+        bad() { return this.d ? this.keys.filter(k => ['missing', 'mismatch', 'wrong_ip'].includes(this.d[k].status)).length : 0; },
+        allOk() { return !!this.d && this.keys.every(k => this.d[k].status === 'ok'); },
+        dnsText() { const s = {{toJSON (.T.Get "DNS for this domain is hosted at %s. Add the records below at your DNS provider, this server can't publish them there.")}}, i = s.indexOf('%s'); return i < 0 ? [s + ' ', ''] : [s.slice(0, i), s.slice(i + 2)]; },
+        genDkim() {
+            const fail = {{toJSON (.T.Get "Could not generate a DKIM key.")}};
+            const show = (m) => { if (typeof showToast === 'function') showToast(m, 'error'); else { this.toast = m; setTimeout(() => this.toast = '', 4000); } };
+            this.genBusy = true;
+            fetch('/emails/deliverability/{{.Domain}}/dkim', { method: 'POST', headers: { 'X-CSRF-Token': csrf_token } })
+                .then(r => r.json().catch(() => ({})).then(data => ({ ok: r.ok, data })))
+                .then(({ ok, data }) => { if (ok && data.success) { window.location.reload(); return; } this.genBusy = false; show(data.error || fail); })
+                .catch(() => { this.genBusy = false; show(fail); });
+        },
         copy(t) { navigator.clipboard && navigator.clipboard.writeText(t); this.toast = {{toJSON (.T.Get "Copied.")}}; setTimeout(() => this.toast = '', 2000); },
     };
 }

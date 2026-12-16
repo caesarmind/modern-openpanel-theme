@@ -80,6 +80,7 @@
 {{define "content"}}
 <!-- START templates/dashboard/dashboard.html -->
 {{$root := .}}
+{{/* Sites Scan is 2.0.33+ */}}{{$pv := .PanelVersion}}{{$v33 := or (gt (len $pv) 6) (ge $pv "2.0.33")}}
 <div class="op-content op-icons-line" x-data="{
         view: ['overview', 'tools'].find(v => v === new URLSearchParams(location.search).get('view')) || ['overview', 'tools'].find(v => { try { return v === localStorage.getItem('dashboard_view') } catch (e) { return false } }) || 'overview',
         find: '',
@@ -125,7 +126,7 @@
 
             <div class="op-col" x-show="view === 'overview'">
                 <section class="op-card">
-                    <div class="op-card-head"><h2>{{$root.T.Get "Websites"}}</h2><span class="op-row"><a class="op-btn op-btn-ghost op-btn-sm" href="/sites?scan=1" title="{{$root.T.Get "Find sites installed by hand and add them to Site manager"}}">{{template "op_icon" "search"}} {{$root.T.Get "Scan"}}</a><a href="/sites">{{$root.T.Get "View all"}}</a></span></div>
+                    <div class="op-card-head"><h2>{{$root.T.Get "Websites"}}</h2><span class="op-row">{{if $v33}}<a class="op-btn op-btn-ghost op-btn-sm" href="/sites?scan=1" title="{{$root.T.Get "Find sites installed by hand and add them to Site manager"}}">{{template "op_icon" "search"}} {{$root.T.Get "Scan"}}</a>{{end}}<a href="/sites">{{$root.T.Get "View all"}}</a></span></div>
 {{with .Websites}}
                     <div class="op-table-wrap"><table class="op-table"><thead><tr><th>{{$root.T.Get "Site"}}</th><th>{{$root.T.Get "Runs on"}}</th><th>{{$root.T.Get "Status"}}</th><th class="is-shrink"><span class="op-sr">{{$root.T.Get "Actions"}}</span></th></tr></thead><tbody>
                     {{range .}}

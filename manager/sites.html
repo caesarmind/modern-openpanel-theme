@@ -389,7 +389,7 @@
                     <td class="is-shrink op-cell-menu">
                             {{$typeLower := lower $site.Type}}
                             {{$isCMS := or (eq $typeLower "wordpress") (eq $typeLower "joomla") (eq $typeLower "opencart") (eq $typeLower "nextcloud") (eq $typeLower "prestashop") (eq $typeLower "drupal") (eq $typeLower "matomo") (eq $typeLower "moodle") (eq $typeLower "mediawiki") (eq $typeLower "flarum") (eq $typeLower "sofawiki") (eq $typeLower "dokuwiki") (eq $typeLower "phpbb") (eq $typeLower "ojs")}}
-                            {{$isPM2 := or (contains $typeLower "nodejs") (contains $typeLower "python") (contains $typeLower "ruby") (contains $typeLower "java")}}
+                            {{$isPM2 := or (contains $typeLower "nodejs") (contains $typeLower "python") (contains $typeLower "ruby") (contains $typeLower "java") (contains $typeLower "dotnet")}}
                             {{/* tinyphotogallery/tinyfilemanager support Backup/Delete but not Clone (no source_domain/source_folder concept to clone from) - kept separate from $isCMS so $hasClone below doesn't pick them up too. */}}
                             {{$hasBackupOnly := or (eq $typeLower "tinyphotogallery") (eq $typeLower "tinyfilemanager")}}
                             {{$hasAutologin := or (eq $typeLower "wordpress") (eq $typeLower "joomla") (eq $typeLower "opencart") (eq $typeLower "nextcloud") (eq $typeLower "prestashop") (eq $typeLower "drupal") (eq $typeLower "matomo") (eq $typeLower "mediawiki") (eq $typeLower "ojs")}}
@@ -720,6 +720,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
 {{define "op_site_type_label"}}{{$t := lower .Type}}
 {{- if eq $t "wordpress"}}WordPress{{else if eq $t "drupal"}}Drupal{{else if eq $t "joomla"}}Joomla{{else if eq $t "opencart"}}OpenCart{{else if eq $t "nextcloud"}}Nextcloud{{else if eq $t "prestashop"}}PrestaShop{{else if eq $t "matomo"}}Matomo{{else if eq $t "moodle"}}Moodle{{else if eq $t "mediawiki"}}MediaWiki
-{{- else if contains $t "nodejs"}}Node.js{{else if contains $t "bun"}}Bun{{else if contains $t "python"}}Python{{else if contains $t "ruby"}}Ruby{{else if contains $t "java"}}Java{{else if contains $t "n8n"}}n8n{{else if eq $t "docker"}}Docker
+{{- else if contains $t "nodejs"}}Node.js{{else if contains $t "bun"}}Bun{{else if contains $t "python"}}Python{{else if contains $t "ruby"}}Ruby{{else if contains $t "java"}}Java{{else if contains $t "dotnet"}}.NET{{else if contains $t "n8n"}}n8n{{else if eq $t "docker"}}Docker
 {{- else if contains $t "mautic"}}Mautic{{else if contains $t "fossbilling"}}FOSSBilling{{else if eq $t "php"}}PHP{{else if eq $t "websitebuilder"}}{{.T.Get "Website Builder"}}{{else if eq $t "flarum"}}Flarum{{else if eq $t "sofawiki"}}SofaWiki{{else if eq $t "dokuwiki"}}DokuWiki{{else if eq $t "phpbb"}}phpBB{{else if eq $t "ojs"}}{{if .Short}}OJS{{else}}Open Journal Systems (OJS){{end}}{{else if eq $t "static"}}{{.T.Get "Static"}}
 {{- else}}{{title .Type}}{{end}}{{end}}

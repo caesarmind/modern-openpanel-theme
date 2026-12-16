@@ -231,7 +231,7 @@
         </thead>
         <tbody class="op-tbody">
           {{range .Repos}}
-          {{template "git_repo_row" (dict "R" . "T" $.T "CSRF" $.CSRFToken "Containers" $.Containers "Username" $.Username "In" $in "Lbl" $lbl "Btn" $btn "Primary" $primary)}}
+          {{template "git_repo_row" (dict "R" . "T" $.T "CSRF" $.CSRFToken "Containers" $.Containers "Username" $.Username "In" $in "Lbl" $lbl "Btn" $btn "Primary" $primary "V33" (or (gt (len $.PanelVersion) 6) (ge $.PanelVersion "2.0.33")))}}
           {{end}}
         </tbody>
       </table>
@@ -444,6 +444,16 @@ function gitRepos() {
       <p class="mt-1.5 text-xs op-muted" x-show="!(link({{toJSON $r.Name}}) && link({{toJSON $r.Name}}).hook_added)">{{$T.Get "Add this URL as a push webhook in GitHub, GitLab or Bitbucket so changes are pulled automatically."}}</p>
       <p class="mt-1.5 text-xs op-muted" x-show="link({{toJSON $r.Name}}) && link({{toJSON $r.Name}}).hook_added" x-cloak>{{$T.Get "This webhook was added to the repository on GitHub for you, pushes are pulled automatically."}}</p>
     </div>
+    {{/* webhook secret is 2.0.33 */}}{{if .V33}}{{if and $r.WebhookSecret (not $r.HookAdded)}}
+    <div>
+      <p class="{{.Lbl}}">{{$T.Get "Webhook secret"}}</p>
+      <div class="flex flex-wrap items-center gap-2">
+        {{template "git_copy_field" (dict "Value" $r.WebhookSecret "T" $T "Label" ($T.Get "Copy secret"))}}
+      </div>
+      {{if $r.HookSigned}}<p class="mt-1.5 text-xs is-success">{{$T.Get "Only deliveries signed with this secret are accepted."}}</p>
+      {{else}}<p class="mt-1.5 text-xs op-muted">{{$T.Get "Put this in the webhook's secret field (Secret token in GitLab). After the first signed delivery the URL alone no longer triggers a pull."}}</p>{{end}}
+    </div>
+    {{end}}{{end}}
     {{end}}
 
     <form method="POST" action="/git" class="space-y-4">
@@ -587,7 +597,7 @@ function gitRepos() {
 {{define "git_copy_field"}}
 <div class="flex items-center gap-2 px-3 py-2 max-w-xl op-inset-box">
   <code class="text-xs truncate flex-1 select-text op-muted" title="{{.Value}}">{{.Value}}</code>
-  <button type="button" x-data="{ copied: false }" @click="copyToClipboard({{toJSON .Value}}); copied = true; setTimeout(() => copied = false, 1500)" class="shrink-0 transition-colors op-muted" :title="copied ? {{toJSON (.T.Get "Copied!")}} : {{toJSON (.T.Get "Copy URL")}}">
+  <button type="button" x-data="{ copied: false }" @click="copyToClipboard({{toJSON .Value}}); copied = true; setTimeout(() => copied = false, 1500)" class="shrink-0 transition-colors op-muted" aria-label="{{or .Label (.T.Get "Copy URL")}}" :title="copied ? {{toJSON (.T.Get "Copied!")}} : {{toJSON (or .Label (.T.Get "Copy URL"))}}">
     <svg x-show="!copied" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
     <svg x-show="copied" x-cloak class="w-4 h-4 is-success" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
   </button>

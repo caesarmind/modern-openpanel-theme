@@ -4,13 +4,14 @@
 
 {{define "content"}}
 <!-- START templates/emails/delete.html -->
+{{/* 2.0.36+ keeps the stored emails unless delete_emails is sent, older panels always delete them */}}{{$pv := .PanelVersion}}{{$v36 := or (gt (len $pv) 6) (ge $pv "2.0.36")}}
 
 {{if .Address}}
 
 <div class="op-page-head op-cms-head">
     <header>
         <h1 class="op-title">{{.T.Get "Delete"}} <span class="punycode">{{.Address}}</span></h1>
-        <p class="op-meta">{{.T.Get "Delete email account and all it's data."}}</p>
+        <p class="op-meta">{{if $v36}}{{.T.Get "Delete the email account. Its stored emails are kept unless you choose to delete them too."}}{{else}}{{.T.Get "Delete email account and all it's data."}}{{end}}</p>
     </header>
 </div>
 
@@ -20,7 +21,9 @@
         <div class="op-form-grid">
 
   <div class="op-field-wrap">
-                    <h6 class="font-bold">{{.T.Get "Click on the button below to permanently delete the account and all it's emails."}}</h6>
+                    {{if $v36}}<h6 class="font-bold">{{.T.Get "The account is deleted and can no longer send or receive email."}}</h6>
+                    <label class="op-check-row" style="grid-template-columns:auto minmax(0,1fr);align-items:start;cursor:pointer;margin-top:12px"><input class="op-check" type="checkbox" id="delete_emails" name="delete_emails" value="1" style="margin-top:2px"><span><b>{{.T.Get "Also permanently delete all stored emails"}}</b><p>{{.T.Get "If left unchecked, the emails stay on the server and come back if you create this address again."}}</p></span></label>
+                    {{else}}<h6 class="font-bold">{{.T.Get "Click on the button below to permanently delete the account and all it's emails."}}</h6>{{end}}
                 </div>
 
         </div>
@@ -32,7 +35,7 @@
         {{.T.Get "Cancel"}}
     </a>
 
-        <form id="delete-email-form" action="/emails/edit/{{.Address}}" method="POST" onsubmit="event.preventDefault(); deleteEmail({{toJSON .Address}});">
+        <form id="delete-email-form" action="/emails/edit/{{.Address}}" method="POST" onsubmit="event.preventDefault(); deleteEmail({{toJSON .Address}}, !!(document.getElementById('delete_emails') || {}).checked);">
     <input type="hidden" name="csrf_token" value="{{.CSRFToken}}"/>
 
             <input type="email" class="form-control" name="email_username" value="{{.Address}}" readonly hidden>
@@ -42,14 +45,14 @@
 </div>
 
 <script>
-function deleteEmail(address) {
+function deleteEmail(address, deleteEmails) {
     fetch(`/emails/edit/${address}`, {
         method: 'DELETE',
         headers: {
             'X-CSRF-Token': csrf_token,
             'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ email: address })
+        body: JSON.stringify({ email: address, delete_emails: !!deleteEmails })
     })
     .then(response => {
         if (response.redirected) {

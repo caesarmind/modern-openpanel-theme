@@ -22,12 +22,12 @@
     { name: 'version', step: 'app', label: {{toJSON (.T.Get "Version")}}, type: 'select', half: true, versions: function () { return fetch('/docker/tags/' + kind).then(function (r) { return r.json(); }).then(function (d) { if (!Array.isArray(d)) throw new Error(d && d.error || 'unexpected response'); return d.map(function (x) { return x.latest; }); }); } }
   ];
   fields.push(
-    { name: 'port', step: 'app', label: {{toJSON (.T.Get "Port")}}, type: 'number', min: 1000, max: 65535, validate: 'port', half: true, mono: true, hint: {{toJSON (.T.Get "The port your app listens on. Left empty, port 80 is used.")}} },
+    { name: 'port', step: 'app', label: {{toJSON (.T.Get "Port")}}, type: 'number', min: 1000, max: 65535, validate: 'port', half: true, mono: true, value: kind === 'dotnet' ? '8080' : undefined, hint: {{toJSON (.T.Get "The port your app listens on. Left empty, port 80 is used.")}} },
     { name: 'startup_file', step: 'app', label: {{toJSON (.T.Get "Startup file")}}, required: true, mono: true, ext: ext,
       auto: function (d, vm) { return vm.installPath() + '/' + file; }, followsPath: true, hint: {{toJSON (.T.Get "The main entry point of the app, the file the container starts.")}},
       check: function (v) {
         if (!v.toLowerCase().endsWith(ext)) return { tone: 'warning', text: {{toJSON (.T.Get "Incorrect file extension - Please use")}} + ' ' + ext };
-        return post('/json/check_if_file_exists', { file: v }).then(function (d) { return d.message && d.message.indexOf('exists') !== -1 && d.message.indexOf('not') === -1 ? { tone: 'success', text: {{toJSON (.T.Get "file exists")}} } : { tone: 'warning', text: {{toJSON (.T.Get "file does not exist!")}} }; }).catch(function () { return null; });
+        return post('/json/check_if_file_exists', { file: v }).then(function (d) { return (typeof d.exists === 'boolean' ? d.exists : d.message && d.message.indexOf('exists') !== -1 && d.message.indexOf('not') === -1) ? { tone: 'success', text: {{toJSON (.T.Get "file exists")}} } : { tone: 'warning', text: {{toJSON (.T.Get "file does not exist!")}} }; }).catch(function () { return null; });
       } },
     { name: 'requirements', step: 'app', type: 'check', label: {{toJSON (.T.Get .Display.RequirementsLabel)}}, hint: {{toJSON (.T.Get .Display.RequirementsTooltip)}}, value: true, on: {{toJSON (.T.Get "Yes")}}, offLabel: {{toJSON (.T.Get "No")}} },
     { name: 'custom_cmd', step: 'app', label: {{toJSON (.T.Get "Startup command")}}, mono: true, more: true, placeholder: run + ' <startupfile>', hint: {{toJSON (.T.Get "If custom startup command is provided, it will be executed instead of the default")}} + ': ' + run + ' <startupfile>' }
@@ -38,7 +38,8 @@
       if (!v) return;
       vm.hints.git_repo_url = { tone: 'warning', text: {{toJSON (.T.Get "Detecting startup file from repository...")}} };
       post('/json/detect_git_startup_file', { git_repo_url: v, app_type: kind }).then(function (d) {
-        if (d.startup_file) { vm.v.startup_file = d.startup_file; vm.touched.startup_file = true; vm.hints.git_repo_url = { tone: 'success', text: {{toJSON (.T.Get "Detected startup file from repository, feel free to edit it below.")}} }; }
+        // the detected path is relative to the repo, which gets checked out into the install folder
+        if (d.startup_file) { vm.v.startup_file = vm.installPath() + '/' + d.startup_file.replace(/^\/var\/www\/html\//, ''); vm.touched.startup_file = true; vm.hints.git_repo_url = { tone: 'success', text: {{toJSON (.T.Get "Detected startup file from repository, feel free to edit it below.")}} }; }
         else vm.hints.git_repo_url = { tone: 'warning', text: d.error || {{toJSON (.T.Get "Could not detect a startup file, please set it manually.")}} };
       }).catch(function () { vm.hints.git_repo_url = null; });
     } });

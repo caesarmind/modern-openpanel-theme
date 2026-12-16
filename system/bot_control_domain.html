@@ -58,7 +58,7 @@
                 <tbody>
                 {{range .Report.TopBots}}
                 <tr>
-                    <td class="op-cell-title"><b>{{.Name}}</b> <span class="op-hint">{{.Operator}}</span></td>
+                    <td class="op-cell-title"><b>{{.Name}}</b>{{if and .Operator (ne .Operator "-")}} <span class="op-hint">{{.Operator}}</span>{{end}}</td>
                     <td data-label="{{$.T.Get "Category"}}"><span class="op-tag">{{.Category}}</span></td>
                     <td data-label="{{$.T.Get "Hits"}}" class="is-num"><span class="op-mono">{{.Requests}}</span> <span class="op-hint">{{.SharePct}}%</span></td>
                     <td data-label="{{$.T.Get "Blocked"}}" class="is-num">{{if .Blocked}}<span class="op-mono is-danger">{{.Blocked}}</span>{{else}}<span class="op-faint">0</span>{{end}}</td>

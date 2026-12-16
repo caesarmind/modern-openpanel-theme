@@ -2640,7 +2640,9 @@ window.wpClone = function () {
         takenText() {
             var t = this.takenBy();
             if (!t) return '';
-            return t === 'self' ? wpT.takenSelf : wpT.takenBy.replace('{target}', this.name()).replace('{app}', t);
+            // the sites table stores lower case types, show the product name
+            var names = { wordpress: 'WordPress', nodejs: 'Node.js', python: 'Python', ruby: 'Ruby', java: 'Java', dotnet: '.NET', php: 'PHP', n8n: 'n8n', drupal: 'Drupal', joomla: 'Joomla', nextcloud: 'Nextcloud', prestashop: 'PrestaShop', opencart: 'OpenCart', moodle: 'Moodle', matomo: 'Matomo', mediawiki: 'MediaWiki', phpbb: 'phpBB', dokuwiki: 'DokuWiki', flarum: 'Flarum', website_builder: 'Website Builder' };
+            return t === 'self' ? wpT.takenSelf : wpT.takenBy.replace('{target}', this.name()).replace('{app}', names[String(t).toLowerCase()] || t);
         },
         // wp_<target>, with the account prefix the source database uses when the panel doesn't add one itself
         prefill() {

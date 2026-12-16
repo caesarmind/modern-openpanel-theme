@@ -20,7 +20,7 @@
     <div class="op-rt-id">
         <span class="op-mgr-logo" aria-hidden="true">{{template "op_app_logo" .Type}}</span>
         <div style="min-width:0">
-            <div class="op-eyebrow">{{if eq .Type "nodejs"}}Node.js{{else if eq .Type "python"}}Python{{else if eq .Type "ruby"}}Ruby{{else if eq .Type "java"}}Java{{else}}{{title .Type}}{{end}} {{.T.Get "app"}}{{if .Service}} · {{.Service}}{{end}}</div>
+            <div class="op-eyebrow">{{if eq .Type "nodejs"}}Node.js{{else if eq .Type "python"}}Python{{else if eq .Type "ruby"}}Ruby{{else if eq .Type "java"}}Java{{else if eq .Type "dotnet"}}.NET{{else}}{{title .Type}}{{end}} {{.T.Get "app"}}{{if .Service}} · {{.Service}}{{end}}</div>
             <h1 class="op-title">{{.CurrentDomain}}</h1>
             <p class="op-meta"><a class="op-link" href="https://{{.CurrentDomain}}" target="_blank" rel="noopener">https://{{.CurrentDomain}}</a></p>
         </div>
@@ -177,7 +177,7 @@
     <div class="op-rt-run-meta">
         <span><i class="op-rt-dot{{if ne .PM2Status "true"}} is-off{{end}}"></i>{{if eq .PM2Status "true"}}{{.T.Get "Running"}}{{else}}{{.T.Get "Stopped"}}{{end}}</span>
         {{if .Service}}<span>{{.T.Get "service"}} <b>{{.Service}}{{if .Container.Port}}:{{.Container.Port}}{{end}}</b></span>{{end}}
-        {{if .Container.Version}}<span>{{if eq .Type "nodejs"}}Node.js{{else if eq .Type "python"}}Python{{else if eq .Type "ruby"}}Ruby{{else if eq .Type "java"}}Java{{else}}{{title .Type}}{{end}} <b>{{.Container.Version}}</b></span>{{end}}
+        {{if .Container.Version}}<span>{{if eq .Type "nodejs"}}Node.js{{else if eq .Type "python"}}Python{{else if eq .Type "ruby"}}Ruby{{else if eq .Type "java"}}Java{{else if eq .Type "dotnet"}}.NET{{else}}{{title .Type}}{{end}} <b>{{.Container.Version}}</b></span>{{end}}
         {{if .Workdir}}<span>{{.T.Get "workdir"}} <b>{{.Workdir}}</b></span>{{end}}
     </div>
 </section>
@@ -186,7 +186,9 @@
 {{- if eq .Type "nodejs"}}{{$rt = "Node.js"}}{{$run = "node"}}{{$inst = "npm install"}}
 {{- else if eq .Type "python"}}{{$rt = "Python"}}{{$run = "python"}}{{$inst = "pip install -r requirements.txt"}}
 {{- else if eq .Type "ruby"}}{{$rt = "Ruby"}}{{$run = "ruby"}}{{$inst = "bundle install"}}
-{{- else if eq .Type "java"}}{{$rt = "Java"}}{{$run = "java"}}{{$inst = "mvn install"}}{{end}}
+{{- else if eq .Type "java"}}{{$rt = "Java"}}{{$run = "java"}}{{$inst = "mvn install"}}
+{{- else if eq .Type "dotnet"}}{{$rt = ".NET"}}{{$run = "dotnet"}}{{$inst = "dotnet publish -c Release -o out"}}{{end}}
+{{- /* 2.0.33 keeps an empty startup file on save */}}{{$pv := .PanelVersion}}{{$v33 := or (gt (len $pv) 6) (ge $pv "2.0.33")}}
 <div class="op-content op-mgr-shell"
      x-data="{ activeTab: (new URLSearchParams(window.location.search).get('tab') || 'dashboard').replace(/^remove$/, 'dashboard').replace(/^backup$/, 'backups') }"
      x-init="$watch('activeTab', t => t === 'logs' && window.loadAppLogs && loadAppLogs()); activeTab === 'logs' && setTimeout(() => window.loadAppLogs && loadAppLogs(), 0)">
@@ -296,13 +298,13 @@
 
         <div class="hidden op-wp-panel" id="settings" role="tabpanel" aria-labelledby="settings-tab">
             <form action="/pm2/update/{{.Service}}" method="POST" class="op-mgr-form"
-                  x-data="{ startup: {{toJSON .StartupFile}}, custom: {{toJSON .CustomCmd}}, workdir: {{toJSON .Workdir}}, git: {{toJSON .GitRepoURL}}, req: {{if .RequirementsSelected}}true{{else}}false{{end}},
-                            ext: {{if eq .Type "nodejs"}}'js'{{else if eq .Type "python"}}'py'{{else if eq .Type "ruby"}}'rb'{{else if eq .Type "java"}}'java'{{else}}''{{end}},
-                            get startupErr() { const v = this.startup; if (!v.startsWith('/var/www/html/')) return {{toJSON (.T.Get "Path must start with /var/www/html/")}}; if (v.includes('../')) return {{toJSON (.T.Get "Path traversal (../) is not allowed")}}; if (this.ext && !v.endsWith('.' + this.ext)) return {{toJSON (.T.Get "Startup file needs to be a .%(ext)s file")}}.replace('%(ext)s', this.ext); return ''; },
+                  x-data="{ startup: {{if $v33}}{{toJSON .SavedStartupFile}}{{else}}{{toJSON .StartupFile}}{{end}}, custom: {{toJSON .CustomCmd}}, workdir: {{toJSON .Workdir}}, git: {{toJSON .GitRepoURL}}, req: {{if .RequirementsSelected}}true{{else}}false{{end}},
+                            ext: {{if eq .Type "nodejs"}}'js'{{else if eq .Type "python"}}'py'{{else if eq .Type "ruby"}}'rb'{{else if eq .Type "java"}}'java'{{else if eq .Type "dotnet"}}'dll'{{else}}''{{end}},
+                            get startupErr() { const v = this.startup; {{if $v33}}if (v === '') return ''; {{end}}if (!v.startsWith('/var/www/html/')) return {{toJSON (.T.Get "Path must start with /var/www/html/")}}; if (v.includes('../')) return {{toJSON (.T.Get "Path traversal (../) is not allowed")}}; if (this.ext && !v.endsWith('.' + this.ext)) return {{toJSON (.T.Get "Startup file needs to be a .%(ext)s file")}}.replace('%(ext)s', this.ext); return ''; },
                             get customErr() { return this.custom.includes('..') ? {{toJSON (.T.Get "Path traversal (..) is not allowed")}} : ''; },
                             get workdirErr() { const v = this.workdir; if (!v.startsWith('/var/www/html/')) return {{toJSON (.T.Get "Path must start with /var/www/html/")}}; if (v.includes('../')) return {{toJSON (.T.Get "Path traversal (../) is not allowed")}}; return ''; },
                             get gitErr() { return this.git !== '' && !this.git.startsWith('https://') ? {{toJSON (.T.Get "Only https:// URLs are supported")}} : ''; },
-                            get runs() { return (this.req ? {{toJSON $inst}} + ' && ' : '') + (this.custom.trim() || {{toJSON $run}} + ' ' + this.startup); } }"
+                            get runs() { return (this.req ? {{toJSON $inst}} + ' && ' : '') + (this.custom.trim() || {{toJSON $run}} + ' ' + (this.startup || {{toJSON .StartupFile}})); } }"
                   @submit="if (startupErr || customErr || workdirErr || gitErr) { $event.preventDefault(); showToast({{toJSON (.T.Get "Fix the highlighted fields first.")}}, 'error'); }">
                 <input type="hidden" name="csrf_token" value="{{.CSRFToken}}"/>
                 <input type="hidden" name="requirements" :value="req ? '1' : ''" value="{{if .RequirementsSelected}}1{{end}}">
@@ -314,7 +316,7 @@
                     <div class="op-mgr-fields">
                         <div class="op-field">
                             <label class="op-label" for="startup_file">{{.T.Get "Startup file"}}</label>
-                            <input class="op-input op-mono" required id="startup_file" name="startup_file" type="text" x-model="startup" :class="startupErr && 'is-invalid'">
+                            <input class="op-input op-mono"{{if not $v33}} required{{end}} id="startup_file" name="startup_file" type="text" x-model="startup" placeholder="{{.StartupFile}}" :class="startupErr && 'is-invalid'">
                             <p class="op-hint" x-show="!startupErr">{{.T.Get "Run with %(cmd)s when no custom command is set." "cmd" $run}}</p>
                             <p class="op-hint is-danger" x-show="startupErr" x-text="startupErr" x-cloak></p>
                         </div>
@@ -427,6 +429,8 @@
                         <button type="button" data-pm="bundle" class="op-btn op-btn-primary op-btn-sm install-btn">{{.T.Get "Bundle install"}}</button>
                         {{else if eq .Type "java"}}
                         <button type="button" data-pm="mvn" class="op-btn op-btn-primary op-btn-sm install-btn">{{.T.Get "Maven install"}}</button>
+                        {{else if eq .Type "dotnet"}}
+                        <button type="button" data-pm="dotnet" class="op-btn op-btn-primary op-btn-sm install-btn">{{.T.Get "dotnet publish"}}</button>
                         {{end}}
                         {{if .UserAllowed.filemanager}}<a href="/file-manager/edit-file/{{replace .Manifest.Path "/var/www/html/" ""}}?new=true" target="_blank" class="op-btn op-btn-ghost op-btn-sm" id="npm-edit-link">{{template "op_icon" "pencil"}} {{.T.Get "Edit file"}}</a>{{end}}
                     </div>

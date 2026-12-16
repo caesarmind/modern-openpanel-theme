@@ -4,6 +4,7 @@
 {{define "flowbite_js"}}{{end}}
 
 {{define "content"}}
+{{/* Docker socket is a server-wide setting since 2.0.33 (SocketAllowed) */}}{{$pv := .PanelVersion}}{{$v33 := or (gt (len $pv) 6) (ge $pv "2.0.33")}}
 <!-- START templates/docker/container_form.html -->
 
 <div class="op-content" x-data="containerForm({
@@ -161,8 +162,10 @@
                 </template>
                 <div class="op-empty" x-show="!volumes.length" style="padding:18px"><b style="font-size:14px">{{.T.Get "No volumes"}}</b><span class="op-hint">{{.T.Get "Data written by the container is lost when it's recreated."}}</span></div>
                 <div><button type="button" @click="addVolume()" class="op-btn op-btn-secondary op-btn-sm">{{template "op_icon" "plus"}} {{.T.Get "Add volume"}}</button></div>
+                {{if or (not $v33) .SocketAllowed .AddSocket}}
                 <input type="checkbox" name="add_socket" x-model="socket" hidden>
-                <div class="op-check-row" style="align-items:center"><span style="color:var(--color-warning);display:flex">{{template "op_icon" "alert"}}</span><span><b>{{.T.Get "Give access to the Docker socket"}}</b><p>{{.T.Get "Only for tools that manage containers, like Portainer or Watchtower. The container can then control all your other containers."}}</p></span><button class="op-switch" type="button" role="switch" :aria-checked="socket.toString()" @click="socket = !socket" aria-label="{{.T.Get "Docker socket"}}"></button></div>
+                <div class="op-check-row" style="align-items:center"><span style="color:var(--color-warning);display:flex">{{template "op_icon" "alert"}}</span><span><b>{{.T.Get "Give access to the Docker socket"}}</b><p>{{.T.Get "Only for tools that manage containers, like Portainer or Watchtower. The container can then control all your other containers."}}</p>{{if and $v33 (not .SocketAllowed)}}<p style="color:var(--color-danger)">{{.T.Get "Turned off on this server. Untick it to save this container."}}</p>{{end}}</span><button class="op-switch" type="button" role="switch" :aria-checked="socket.toString()" @click="socket = !socket" aria-label="{{.T.Get "Docker socket"}}"></button></div>
+                {{end}}
             </div>
         </div>
 

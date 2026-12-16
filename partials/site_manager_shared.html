@@ -372,6 +372,64 @@ document.addEventListener("DOMContentLoaded", async () => {
 </script>
 <!-- END templates/partials/waf.html -->
 {{end}}
+{{/* Snuffleupagus card, the module and its routes are 2.0.36 */}}{{$pv := .PanelVersion}}{{if or (gt (len $pv) 6) (ge $pv "2.0.36")}}{{template "snuffleupagus_panel" .}}{{end}}
+{{end}}
+
+{{define "snuffleupagus_panel"}}
+{{if .UserAllowed.php_snuffleupagus}}
+<!-- START snuffleupagus_panel -->
+<div id="partials_snuffleupagus" class="op-card">
+    <div class="op-card-head">
+        <h2 class="op-with-icon">{{template "op_icon" "shieldcheck"}} {{.T.Get "PHP protection"}}</h2>
+        <a id="sp_manage" href="/php/snuffleupagus">{{.T.Get "Manage"}}</a>
+    </div>
+    <p class="op-hint">{{.T.Get "Snuffleupagus stops dangerous calls inside PHP, like a web shell in an upload folder."}}</p>
+    <p id="sp_status" class="op-meta" style="margin-top:10px">{{.T.Get "Loading..."}}</p>
+    <ul id="sp_hits" class="op-mono op-hint" style="display:none;margin:8px 0 0;padding:0;list-style:none;font-size:12px;overflow-wrap:anywhere"></ul>
+</div>
+<script>
+(function () {
+    const domain = {{toJSON .CurrentDomain}};
+    const t = {
+        notAvailable: {{toJSON (.T.Get "Not available for this site's PHP version.")}},
+        litespeed: {{toJSON (.T.Get "Only available with PHP-FPM.")}},
+        off: {{toJSON (.T.Get "Off for PHP %(version)s, which this site uses.")}},
+        block: {{toJSON (.T.Get "Blocking on PHP %(version)s.")}},
+        log: {{toJSON (.T.Get "Log only on PHP %(version)s, nothing is blocked.")}},
+        none: {{toJSON (.T.Get "Nothing caught in this site's files in the last 7 days.")}},
+        some: {{toJSON (.T.Get "Caught in this site's files in the last 7 days: %(count)s")}},
+        blocked: {{toJSON (.T.Get "Blocked")}},
+        logged: {{toJSON (.T.Get "Logged")}},
+        error: {{toJSON (.T.Get "Could not load the PHP protection state.")}}
+    };
+    const fill = (s, kv) => s.replace(/%\((\w+)\)s/g, (m, k) => (k in kv ? kv[k] : m));
+    const status = document.getElementById("sp_status");
+    const list = document.getElementById("sp_hits");
+    fetch("/php/snuffleupagus/site?domain=" + encodeURIComponent(domain))
+        .then(r => r.json())
+        .then(d => {
+            if (d.error) { status.textContent = t.error; return; }
+            if (!d.available) { status.textContent = t.litespeed; return; }
+            const st = d.state;
+            if (!st || !st.supported) { status.textContent = t.notAvailable; return; }
+            document.getElementById("sp_manage").href = "/php/php" + st.version + "/snuffleupagus";
+            if (!st.enabled) { status.textContent = fill(t.off, {version: st.version}); return; }
+            status.textContent = fill(st.mode === "enforce" ? t.block : t.log, {version: st.version}) + " " +
+                (d.total ? fill(t.some, {count: d.total}) : t.none);
+            (d.hits || []).forEach(h => {
+                const li = document.createElement("li");
+                li.style.padding = "2px 0";
+                li.textContent = (h.action === "blocked" ? t.blocked : t.logged) + ": " + (h.function ? h.function + "() " : "") + h.file.replace("/var/www/html/" + domain + "/", "") + ":" + h.line;
+                li.title = h.rule;
+                list.appendChild(li);
+            });
+            if (list.children.length) list.style.display = "";
+        })
+        .catch(() => { status.textContent = t.error; });
+})();
+</script>
+<!-- END snuffleupagus_panel -->
+{{end}}
 {{end}}
 
 {{define "pagespeed_panel"}}
@@ -1011,7 +1069,7 @@ function siteGit(domain, docroot) {
 
 {{/* colour app logo for a site type, a generic icon when there's none */}}
 {{define "op_app_logo"}}{{$t := lower .}}{{$f := ""}}
-{{- range $k := split "wordpress joomla drupal websitebuilder prestashop opencart phpbb flarum mediawiki dokuwiki sofawiki matomo nextcloud tinyphotogallery tinyfilemanager moodle ojs nodejs python ruby java n8n php docker" " "}}{{if or (eq $t $k) (and (ne $k "php") (ne $k "java") (contains $t $k))}}{{if not $f}}{{$f = $k}}{{end}}{{end}}{{end}}
+{{- range $k := split "wordpress joomla drupal websitebuilder prestashop opencart phpbb flarum mediawiki dokuwiki sofawiki matomo nextcloud tinyphotogallery tinyfilemanager moodle ojs nodejs python ruby java dotnet n8n php docker" " "}}{{if or (eq $t $k) (and (ne $k "php") (ne $k "java") (contains $t $k))}}{{if not $f}}{{$f = $k}}{{end}}{{end}}{{end}}
 {{- if $f}}<img src="{{static (print "images/apps/" $f ".svg")}}" alt="" loading="lazy">{{else}}{{template "op_icon" "browser"}}{{end}}{{end}}
 
 {{/* live CPU/memory/process tiles for a runtime or n8n container from /json/services (podman names are lowercase), limit-only tiles when that route isn't allowed */}}

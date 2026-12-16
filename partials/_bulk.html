@@ -86,6 +86,12 @@
                     <select x-model="bulkValue" data-bulk-input="{{$key}}" required class="op-select">
                         {{range .Options}}<option value="{{.Value}}">{{.Label}}</option>{{end}}
                     </select>
+                    {{else if eq .Type "checkbox"}}
+                    {{/* 2.0.36+, value is "1" or "0", Placeholder is the label */}}
+                    <label class="flex items-center gap-2 op-check-label" style="cursor:pointer">
+                        <input type="checkbox" data-bulk-input="{{$key}}" :checked="bulkValue === '1'" @change="bulkValue = $event.target.checked ? '1' : '0'" class="op-check">
+                        {{.Placeholder}}
+                    </label>
                     {{else}}
                     <input x-model="bulkValue" data-bulk-input="{{$key}}" required type="{{or .Type "text"}}"{{if .Min}} min="{{.Min}}"{{end}}{{if .Max}} max="{{.Max}}"{{end}}{{if .Step}} step="{{.Step}}"{{end}} placeholder="{{.Placeholder}}"{{if .Hint}} title="{{.Hint}}"{{end}}
                         class="w-24 op-input op-input-sm">

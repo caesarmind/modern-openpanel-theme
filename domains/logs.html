@@ -2,6 +2,7 @@
 {{define "page_tabs"}}{{template "op_page_tabs" .}}{{end}}
 
 {{define "content"}}
+{{/* previous log (access.log.1) view is 2.0.33+ */}}{{$pv := .PanelVersion}}{{$v33 := or (gt (len $pv) 6) (ge $pv "2.0.33")}}{{$prev := and $v33 .Day}}
 <!-- START templates/domains/logs.html -->
 <div class="op-content" x-data="opAccessLogs()">
     <div class="op-page-head">
@@ -18,7 +19,7 @@
             </select>
             {{end}}
             {{if and .DomainName .TotalLines}}
-            <a class="op-btn op-btn-secondary" href="/domains/log/{{.DomainName}}/raw" download="{{.DomainName}}-access.log" @click="say({{toJSON (.T.Get "Downloading")}} + ' ' + {{toJSON .DomainName}} + '-access.log')">{{template "op_icon" "download"}} {{.T.Get "Download raw"}}</a>
+            <a class="op-btn op-btn-secondary" href="/domains/log/{{.DomainName}}/raw{{if $prev}}?day=previous{{end}}" download="{{.DomainName}}-access.log{{if $prev}}.1{{end}}" @click="say({{toJSON (.T.Get "Downloading")}} + ' ' + {{toJSON .DomainName}} + '-access.log{{if $prev}}.1{{end}}')">{{template "op_icon" "download"}} {{.T.Get "Download raw"}}</a>
             {{end}}
         </div>
     </div>
@@ -53,7 +54,13 @@
     {{else}}
     <section class="op-card" aria-labelledby="al-head">
         <div class="op-card-head al-chead">
-            <div class="al-head-text"><h2 id="al-head"><span class="op-mono punycode">{{.DomainName}}</span></h2><p class="op-meta"><span class="op-mono">/var/log/caddy/domlogs/{{.DomainName}}/access.log</span></p></div>
+            <div class="al-head-text"><h2 id="al-head"><span class="op-mono punycode">{{.DomainName}}</span></h2><p class="op-meta"><span class="op-mono">{{if $v33}}{{.LogFile}}{{else}}/var/log/caddy/domlogs/{{.DomainName}}/access.log{{end}}</span></p>{{if $v33}}<p class="op-meta">{{if .Period}}<span class="op-mono">{{.Period}}</span> · {{end}}{{.T.Get "The log is rotated every night, the previous log holds the day before."}}</p>{{end}}</div>
+            {{if $v33}}{{if or .HasPrevious .Day}}
+            <div class="op-filter-row" role="group" aria-label="{{.T.Get "Log"}}" style="margin-left:auto">
+                <a class="op-filter{{if not .Day}} is-set{{end}}" href="/domains/log/{{.DomainName}}" {{if not .Day}}aria-current="true"{{end}}>{{.T.Get "Current log"}}</a>
+                {{if .HasPrevious}}<a class="op-filter{{if .Day}} is-set{{end}}" href="/domains/log/{{.DomainName}}?day=previous" {{if .Day}}aria-current="true"{{end}}>{{.T.Get "Previous log"}}</a>{{end}}
+            </div>
+            {{end}}{{end}}
             {{if .TotalLines}}
             <div class="op-segmented" role="group" aria-label="{{.T.Get "View"}}"><button type="button" :aria-pressed="(view === 'formatted').toString()" aria-pressed="{{if ne .View "raw"}}true{{else}}false{{end}}" @click="setView('formatted')">{{template "op_icon" "list"}} {{.T.Get "Formatted"}}</button><button type="button" :aria-pressed="(view === 'raw').toString()" aria-pressed="{{if eq .View "raw"}}true{{else}}false{{end}}" @click="setView('raw')">{{template "op_icon" "code"}} {{.T.Get "Raw"}}</button></div>
             {{end}}
@@ -82,6 +89,7 @@
             <form class="al-search" method="get" action="/domains/log/{{.DomainName}}" role="search">
                 <label class="op-search">{{template "op_icon" "search"}}<input class="op-input" type="search" name="q" value="{{.Search}}" placeholder="{{.T.Get "Search IP, path, status, user agent"}}" aria-label="{{.T.Get "Search the log"}}" @search="if (!$el.value && {{toJSON .Search}}) $el.form.submit()"></label>
                 {{if .Status}}<input type="hidden" name="status" value="{{.Status}}">{{end}}
+                {{if $prev}}<input type="hidden" name="day" value="{{.Day}}">{{end}}
                 <input type="hidden" name="view" :value="view === 'raw' ? 'raw' : ''" :disabled="view !== 'raw'" {{if ne .View "raw"}}disabled{{end}} value="{{.View}}">
             </form>
         </div>
@@ -119,7 +127,7 @@
             <div class="al-pre al-pre-tall al-rawlines" role="log" aria-label="{{.T.Get "Raw log lines"}}"><template x-for="(l, n) in raw" :key="n"><div class="al-rawl" x-text="l"></div></template></div>
         </div>
         {{else}}
-        <div class="op-empty"><span class="op-ico-tile">{{template "op_icon" "search"}}</span><b>{{.T.Get "No requests match"}}</b><span class="op-hint">{{if .Status}}{{.T.Get "Nothing with a"}} {{.Status}}xx {{.T.Get "status"}}{{if .Search}} {{.T.Get "contains"}} “{{.Search}}”{{end}}.{{else}}{{.T.Get "Nothing contains"}} “{{.Search}}”.{{end}}</span><a class="op-btn op-btn-secondary op-btn-sm" href="/domains/log/{{.DomainName}}" data-keep-view>{{.T.Get "Clear filters"}}</a></div>
+        <div class="op-empty"><span class="op-ico-tile">{{template "op_icon" "search"}}</span><b>{{.T.Get "No requests match"}}</b><span class="op-hint">{{if .Status}}{{.T.Get "Nothing with a"}} {{.Status}}xx {{.T.Get "status"}}{{if .Search}} {{.T.Get "contains"}} “{{.Search}}”{{end}}.{{else}}{{.T.Get "Nothing contains"}} “{{.Search}}”.{{end}}</span><a class="op-btn op-btn-secondary op-btn-sm" href="/domains/log/{{.DomainName}}{{if $prev}}?day=previous{{end}}" data-keep-view>{{.T.Get "Clear filters"}}</a></div>
         {{end}}
 
         <div class="op-tfoot">
@@ -133,7 +141,7 @@
             {{end}}
         </div>
         {{else}}
-        <div class="op-empty"><span class="op-ico-tile">{{template "op_icon" "file"}}</span><b>{{.T.Get "No requests logged yet"}}</b><span class="op-hint">{{.T.Get "Lines show up here as soon as someone visits"}} <span class="op-mono punycode">{{.DomainName}}</span>.</span><a class="op-btn op-btn-secondary op-btn-sm" href="http://{{.DomainName}}" target="_blank" rel="noopener">{{template "op_icon" "external"}} {{.T.Get "Open the site"}}</a></div>
+        <div class="op-empty"><span class="op-ico-tile">{{template "op_icon" "file"}}</span>{{if $prev}}<b>{{.T.Get "The previous log is empty, no requests were logged before the last rotation."}}</b>{{else}}<b>{{.T.Get "No requests logged yet"}}</b><span class="op-hint">{{.T.Get "Lines show up here as soon as someone visits"}} <span class="op-mono punycode">{{.DomainName}}</span>.</span>{{end}}<a class="op-btn op-btn-secondary op-btn-sm" href="http://{{.DomainName}}" target="_blank" rel="noopener">{{template "op_icon" "external"}} {{.T.Get "Open the site"}}</a></div>
         {{end}}
     </section>
     {{end}}

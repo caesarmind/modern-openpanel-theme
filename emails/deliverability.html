@@ -46,7 +46,7 @@
             {{range .Domains}}
             {{$d := .}}
                 <tr data-domain="{{$d.DomainURL}}" data-href="/emails/deliverability/{{$d.DomainURL}}" x-show="searchQuery === '' || {{toJSON $d.DomainURL}}.toLowerCase().includes(searchQuery.toLowerCase())">
-                    <td class="op-cell-title"><div class="op-row-title"><span class="op-ico-tile is-sm deliv-ico" style="--hue:var(--color-faint)">{{template "op_icon" "mail"}}</span><div style="min-width:0"><b class="punycode" style="overflow-wrap:anywhere">{{$d.DomainURL}}</b></div></div></td>
+                    <td class="op-cell-title"><div class="op-row-title"><span class="op-ico-tile is-sm deliv-ico" style="--hue:var(--color-faint)">{{template "op_icon" "mail"}}</span><div style="min-width:0"><b class="punycode" style="overflow-wrap:anywhere">{{$d.DomainURL}}</b><span class="op-tag dns-hint" style="display:none;align-self:flex-start">{{$.T.Get "DNS at another provider"}}</span></div></div></td>
                     <td data-label="SPF" class="spf-cell"><span class="op-status is-muted">{{$.T.Get "Checking..."}}</span></td>
                     <td data-label="DKIM" class="dkim-cell"><span class="op-status is-muted">{{$.T.Get "Checking..."}}</span></td>
                     <td data-label="DMARC" class="dmarc-cell"><span class="op-status is-muted">{{$.T.Get "Checking..."}}</span></td>
@@ -66,6 +66,7 @@ function deliverabilityBadge(status) {
         missing: ['is-danger', {{toJSON (.T.Get "Missing")}}],
         mismatch: ['is-warning', {{toJSON (.T.Get "Mismatch")}}],
         wrong_ip: ['is-warning', {{toJSON (.T.Get "Wrong IP")}}],
+        unverified: ['is-muted', {{toJSON (.T.Get "Not verified")}}],
     };
     const [cls, label] = map[status] || ['is-muted', status];
     const span = document.createElement('span');
@@ -87,6 +88,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 row.querySelector('.spf-cell').innerHTML = deliverabilityBadge(result.spf.status);
                 row.querySelector('.dkim-cell').innerHTML = deliverabilityBadge(result.dkim.status);
                 row.querySelector('.dmarc-cell').innerHTML = deliverabilityBadge(result.dmarc.status);
+                // 2.0.34+ says where the zone is served, records at another provider have to be added there
+                if (result.dns && result.dns.status === 'external') {
+                    const hint = row.querySelector('.dns-hint');
+                    if (hint) { hint.title = (result.dns.nameservers || []).join(', '); hint.style.display = ''; }
+                }
 
                 const bad = (st) => ['missing', 'mismatch', 'wrong_ip'].includes(st);
                 const hasProblem = bad(result.spf.status) || bad(result.dkim.status) || bad(result.dmarc.status);
