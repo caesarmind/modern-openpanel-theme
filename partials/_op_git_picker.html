@@ -1,0 +1,74 @@
+{{/* GitHub repository and branch picker for the Git page and the Site Manager Git tab, needs opGitPicker() from js/op-git-picker.js */}}
+{{define "op_gh_list"}}
+<div class="op-field">
+  <span class="op-label" id="github-repo-label">{{.T.Get "Repository"}} <span class="is-danger">*</span></span>
+  <input type="hidden" name="github_repo" :value="ghRepo" :disabled="source !== 'remote' || !account || via !== 'github'">
+  <div x-show="ghRepo" x-cloak class="op-ghl-picked">
+    <template x-if="ghPicked() && ghPicked().private">{{template "op_icon" "lock"}}</template>
+    <template x-if="!(ghPicked() && ghPicked().private)">{{template "op_icon" "book"}}</template>
+    <div style="min-width:0">
+      <div class="op-ghl-name"><span><span class="op-ghl-owner" x-text="ghRepo.split('/')[0] + '/'"></span><b x-text="ghRepo.split('/')[1]"></b></span>
+        <template x-if="ghPicked() && ghPicked().private !== undefined"><span class="op-badge" :class="ghPicked().private && 'is-warning'" x-text="ghPicked().private ? {{toJSON (.T.Get "Private")}} : {{toJSON (.T.Get "Public")}}"></span></template>
+      </div>
+      <div class="op-ghl-desc" x-show="ghPicked() && ghPicked().description" x-text="ghPicked() && ghPicked().description"></div>
+      <div class="op-ghl-sub" x-show="ghPicked() && (ghPicked().default_branch || ghPicked().pushed_at)">
+        <span class="op-ghl-meta" x-show="ghPicked() && ghPicked().default_branch">{{template "op_gh_branch_icon"}}<span x-text="ghPicked() && ghPicked().default_branch"></span> {{.T.Get "(default)"}}</span>
+        <span class="op-ghl-meta" x-show="ghPicked() && ghAgo(ghPicked().pushed_at)">{{template "op_icon" "clock"}}{{.T.Get "pushed"}} <span x-text="ghPicked() && ghAgo(ghPicked().pushed_at)"></span></span>
+      </div>
+    </div>
+    <button type="button" class="op-btn op-btn-secondary op-btn-sm" @click="ghChange()">{{.T.Get "Change"}}</button>
+  </div>
+  <div x-show="!ghRepo" class="op-ghl" :class="repoErr() && 'is-invalid'">
+    <div class="op-ghl-bar">
+      <label class="op-search">{{template "op_icon" "search"}}<input type="text" data-gh-search x-model="ghQuery" @input="ghActive = 0" @keydown="ghKey($event)" :disabled="ghLoading && !ghRepos.length" role="combobox" aria-autocomplete="list" aria-controls="github-repo-list" aria-expanded="true" aria-labelledby="github-repo-label" :aria-activedescendant="ghShown().length || ghTyped() ? 'gh-opt-' + ghActive : ''" autocomplete="off" spellcheck="false" placeholder="{{.T.Get "Search, or type owner/repository"}}" class="op-input" data-no-live-validate></label>
+      <div class="op-segmented" role="group" aria-label="{{.T.Get "Visibility"}}">
+        <template x-for="f in ['all', 'public', 'private']" :key="f"><button type="button" @click="ghFilter = f; ghActive = 0" :aria-pressed="(ghFilter === f).toString()"><span x-text="{ all: {{toJSON (.T.Get "All")}}, public: {{toJSON (.T.Get "Public")}}, private: {{toJSON (.T.Get "Private")}} }[f]"></span><span class="op-ghl-count" x-text="ghCount(f)"></span></button></template>
+      </div>
+      <button type="button" class="op-btn op-btn-secondary op-btn-sm" @click="loadRepos(true)" :disabled="ghLoading || !account" title="{{.T.Get "Reload the list from GitHub"}}" aria-label="{{.T.Get "Reload the list from GitHub"}}"><span :class="ghLoading && 'op-ghl-spin'" style="display:inline-flex">{{template "op_icon" "refresh"}}</span></button>
+    </div>
+    <ul id="github-repo-list" role="listbox" aria-labelledby="github-repo-label" class="op-ghl-list">
+      <li x-show="ghLoading" class="op-ghl-empty">{{.T.Get "Loading repositories..."}}</li>
+      <template x-for="(r, i) in (ghLoading ? [] : ghShown())" :key="r.full_name">
+        <li role="option" class="op-ghl-row" :class="i === ghActive && 'is-active'" :id="'gh-opt-' + i" :data-gh-option="i" :aria-selected="(i === ghActive).toString()" @click="ghPick(r)" @mousemove="ghActive = i">
+          <template x-if="r.private">{{template "op_icon" "lock"}}</template>
+          <template x-if="!r.private">{{template "op_icon" "book"}}</template>
+          <div style="min-width:0">
+            <div class="op-ghl-name"><span class="op-ghl-owner" x-text="r.full_name.split('/')[0] + '/'"></span><b x-text="r.full_name.split('/')[1]"></b></div>
+            <div class="op-ghl-desc" x-show="r.description" x-text="r.description"></div>
+            <div class="op-ghl-sub op-ghl-narrow"><span class="op-ghl-meta" x-show="r.default_branch">{{template "op_gh_branch_icon"}}<span x-text="r.default_branch"></span></span><span class="op-ghl-meta" x-show="ghAgo(r.pushed_at)" x-text="ghAgo(r.pushed_at)"></span></div>
+          </div>
+          <span class="op-ghl-meta op-ghl-wide" x-show="r.default_branch">{{template "op_gh_branch_icon"}}<span x-text="r.default_branch"></span></span>
+          <span class="op-ghl-meta op-ghl-wide op-ghl-time" :title="r.pushed_at" x-text="ghAgo(r.pushed_at)"></span>
+          <span class="op-badge" :class="r.private && 'is-warning'" x-text="r.private ? {{toJSON (.T.Get "Private")}} : {{toJSON (.T.Get "Public")}}"></span>
+        </li>
+      </template>
+      <template x-if="!ghLoading && ghTyped()">
+        <li role="option" class="op-ghl-row op-ghl-use" :class="ghActive === ghShown().length && 'is-active'" :id="'gh-opt-' + ghShown().length" :data-gh-option="ghShown().length" :aria-selected="(ghActive === ghShown().length).toString()" @click="ghPick({ full_name: ghTyped() })" @mousemove="ghActive = ghShown().length">{{template "op_icon" "forward"}}<span>{{.T.Get "Use"}} <span class="op-mono" x-text="ghTyped()"></span></span></li>
+      </template>
+      <li x-show="!ghLoading && !ghError && !ghShown().length && !ghTyped()" class="op-ghl-empty" x-text="ghRepos.length ? {{toJSON (.T.Get "No repositories match.")}} : {{toJSON (.T.Get "This account can't reach any repositories yet.")}}"></li>
+    </ul>
+    <div class="op-ghl-foot" x-show="!ghLoading && ghRepos.length && (ghHidden() || ghTruncated)" x-cloak>
+      <span x-show="ghHidden()"><span x-text="ghHidden()"></span> {{.T.Get "more, search to narrow the list."}}</span>
+      <span x-show="ghTruncated">{{.T.Get "Only the 1000 most recently pushed are listed, type the full owner/repository name for others."}}</span>
+    </div>
+  </div>
+  <span class="op-hint is-invalid" x-show="repoErr() || ghError" x-cloak x-text="repoErr() || ghError" role="alert"></span>
+</div>
+{{end}}
+
+{{/* branch list for a repository picked from the list */}}
+{{define "op_gh_branch"}}
+<input type="hidden" name="branch" :value="ghBranch" :disabled="source !== 'remote' || !account || via !== 'github' || !ghRepo">
+<div class="op-ghl-branch">
+  <select x-show="!ghBranchOther" id="gh_branch" data-gh-branch @change="ghBranchPicked($event.target.value)" :disabled="!ghRepo || ghBranchLoading" class="op-select op-mono" aria-label="{{.T.Get "Branch"}}">
+    <template x-if="!ghRepo || ghBranchLoading"><option value="" x-text="ghBranchLoading ? {{toJSON (.T.Get "Loading branches...")}} : {{toJSON (.T.Get "Pick a repository")}}"></option></template>
+    <template x-for="b in ghBranches" :key="b"><option :value="b" :selected="b === ghBranch" x-text="b === ghDefault ? b + ' ' + {{toJSON (.T.Get "(default)")}} : b"></option></template>
+    <template x-if="ghRepo && !ghBranchLoading"><option value="__other__">{{.T.Get "Other branch..."}}</option></template>
+  </select>
+  <input x-show="ghBranchOther" x-cloak data-gh-branch-input type="text" x-model.trim="ghBranch" maxlength="200" data-no-live-validate autocomplete="off" spellcheck="false" :placeholder="ghDefault || {{toJSON (.T.Get "default branch")}}" class="op-input op-mono" :class="branchErr() && 'is-invalid'" aria-label="{{.T.Get "Branch"}}">
+  <button x-show="ghBranchOther && ghBranches.length" x-cloak type="button" class="op-ghl-textbtn" @click="ghBranchList()">{{.T.Get "List"}}</button>
+</div>
+<span class="op-hint" x-show="ghBranchTruncated && !ghBranchOther" x-cloak>{{.T.Get "Only the first 300 branches are listed, pick Other branch... to type one."}}</span>
+{{end}}
+
+{{define "op_gh_branch_icon"}}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M7 6m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M17 6m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M7 8l0 8"/><path d="M9 18h6a2 2 0 0 0 2 -2v-5"/><path d="M14 14l3 -3l3 3"/></svg>{{end}}

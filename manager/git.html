@@ -10,6 +10,7 @@
 {{$primary := "op-btn op-btn-primary"}}
 
 <script src="{{static "js/data-table.js"}}"></script>
+<script src="{{static "js/op-git-picker.js"}}"></script>
 <div class="op-content" x-data="gitRepos()" x-init="init(); loadGh()">
 
   {{if .LogView}}
@@ -123,16 +124,8 @@
                 <template x-for="a in gh.accounts" :key="a.id"><option :value="a.id" :selected="a.id === account" x-text="a.title === a.login ? a.title : a.title + ' (' + a.login + ')'"></option></template>
               </select>
             </div>
-            <div class="op-field"><label class="op-label" for="github_repo">{{.T.Get "Repository"}} <span class="is-danger">*</span></label>
-              <div class="flex items-center gap-2">
-                <input id="github_repo" type="text" name="github_repo" list="github-repos" x-model.trim="ghRepo" @change="loadBranches()" :disabled="source !== 'remote' || via !== 'github'" data-no-live-validate autocomplete="off" spellcheck="false" :placeholder="ghLoading ? {{toJSON (.T.Get "Loading repositories...")}} : {{toJSON (.T.Get "type to search, owner/repository")}}" class="op-input op-mono" :class="repoErr() && 'is-invalid'" :aria-invalid="(!!repoErr()).toString()">
-                <button type="button" class="op-btn op-btn-secondary op-btn-sm" @click="loadRepos(true)" :disabled="ghLoading" title="{{.T.Get "Reload the list from GitHub"}}" aria-label="{{.T.Get "Reload the list from GitHub"}}">{{template "op_icon" "refresh"}}</button>
-              </div>
-              <datalist id="github-repos"><template x-for="r in ghRepos" :key="r.full_name"><option :value="r.full_name" x-text="r.private ? {{toJSON (.T.Get "private")}} : {{toJSON (.T.Get "public")}}"></option></template></datalist>
-              <span class="op-hint is-invalid" x-show="repoErr() || ghError" x-cloak x-text="repoErr() || ghError" role="alert"></span>
-              <span class="op-hint" x-show="!repoErr() && !ghError && !ghLoading"><span x-text="ghRepos.length"></span> {{.T.Get "repositories this account can reach."}} <span x-show="ghTruncated" x-cloak>{{.T.Get "Only the 1000 most recently pushed are listed, type the full owner/repository name for others."}}</span></span>
-            </div>
           </div>
+          <div x-show="gh.accounts.length">{{template "op_gh_list" .}}</div>
           <div class="op-check-row op-git-key" x-show="!gh.accounts.length">
             <span class="op-git-key-ico">{{template "git_github_icon"}}</span>
             <div><b>{{.T.Get "No GitHub account is connected yet."}}</b><p>{{.T.Get "Connect one with an access token, then pick its repositories here."}}</p></div>
@@ -144,13 +137,13 @@
 
       <div class="grid gap-4 md:grid-cols-2">
         <div class="op-field"><label class="op-label" for="name">{{.T.Get "Repository name"}}</label>
-          <input id="name" type="text" name="name" x-model.trim="name" maxlength="64" data-no-live-validate :placeholder="source === 'remote' ? (repoNameFromURL(url) || {{toJSON (.T.Get "taken from the URL")}}) : domain" autocomplete="off" spellcheck="false" class="op-input op-mono" :class="nameErr() && 'is-invalid'" :aria-invalid="(!!nameErr()).toString()">
+          <input id="name" type="text" name="name" x-model.trim="name" maxlength="64" data-no-live-validate :placeholder="source !== 'remote' ? domain : via === 'github' ? (ghRepo.split('/')[1] || {{toJSON (.T.Get "taken from the repository")}}) : (repoNameFromURL(url) || {{toJSON (.T.Get "taken from the URL")}})" autocomplete="off" spellcheck="false" class="op-input op-mono" :class="nameErr() && 'is-invalid'" :aria-invalid="(!!nameErr()).toString()">
           <span class="op-hint" x-show="!nameErr()">{{.T.Get "Letters, numbers, dots, dashes and underscores. Leave empty to use the default."}}</span>
           <span class="op-hint is-invalid" x-show="nameErr()" x-cloak x-text="nameErr()" role="alert"></span>
         </div>
-        <div class="op-field"><label class="op-label" for="branch">{{.T.Get "Branch"}}</label>
-          <datalist id="github-branches"><template x-for="b in (source === 'remote' && via === 'github' ? ghBranches : [])" :key="b"><option :value="b"></option></template></datalist>
-          <input id="branch" type="text" name="branch" list="github-branches" x-model.trim="branch" maxlength="200" data-no-live-validate :placeholder="source === 'remote' ? (via === 'github' && ghDefault ? ghDefault : {{toJSON (.T.Get "default branch")}}) : 'main'" autocomplete="off" spellcheck="false" class="op-input op-mono" :class="branchErr() && 'is-invalid'" :aria-invalid="(!!branchErr()).toString()">
+        <div class="op-field"><label class="op-label" :for="source === 'remote' && via === 'github' ? 'gh_branch' : 'branch'">{{.T.Get "Branch"}}</label>
+          <input id="branch" type="text" name="branch" x-model.trim="branch" maxlength="200" data-no-live-validate x-show="!(source === 'remote' && via === 'github')" :disabled="source === 'remote' && via === 'github'" :placeholder="source === 'remote' ? {{toJSON (.T.Get "default branch")}} : 'main'" autocomplete="off" spellcheck="false" class="op-input op-mono" :class="branchErr() && 'is-invalid'" :aria-invalid="(!!branchErr()).toString()">
+          <div x-show="source === 'remote' && via === 'github'" x-cloak>{{template "op_gh_branch" .}}</div>
           <span class="op-hint is-invalid" x-show="branchErr()" x-cloak x-text="branchErr()" role="alert"></span>
         </div>
         <div class="op-field"><label class="op-label" for="domain">{{.T.Get "Website"}}</label>
@@ -261,7 +254,7 @@ function gitRepos() {
   const docroots = {};
   domains.forEach(d => docroots[d.DomainURL] = d.Docroot);
   const first = domains.length ? domains[0].DomainURL : '';
-  return Object.assign(table, {
+  return Object.assign(table, opGitPicker({ noRepo: {{toJSON (.T.Get "Select a repository from the list.")}} }), {
     panel: new URLSearchParams(location.search).has('new') ? 'create' : null,
     removing: null,
     names: {{toJSON .RepoNames}} || [],
@@ -290,13 +283,13 @@ function gitRepos() {
       if (this.names.includes(n)) return this.t.dupName;
       return '';
     },
-    branchErr() { const b = this.branch; if (!b) return ''; return /^[A-Za-z0-9][A-Za-z0-9._\/-]{0,199}$/.test(b) && !b.includes('..') && !b.endsWith('/') && !b.endsWith('.lock') && !b.includes('//') && !b.includes('/.') ? '' : this.t.badBranch; },
+    branchErr() { const b = this.source === 'remote' && this.via === 'github' ? this.ghBranch : this.branch; if (!b) return ''; return /^[A-Za-z0-9][A-Za-z0-9._\/-]{0,199}$/.test(b) && !b.includes('..') && !b.endsWith('/') && !b.endsWith('.lock') && !b.includes('//') && !b.includes('/.') ? '' : this.t.badBranch; },
     targetErr() { const d = this.target; if (!d) return ''; return d.includes('..') || (d.startsWith('/') && d !== '/var/www/html' && !d.startsWith('/var/www/html/')) ? this.t.badTarget : ''; },
     submitCreate(e) {
       this.tried = true;
       if (this.urlErr() || this.repoErr() || this.nameErr() || this.branchErr() || this.targetErr()) {
         e.preventDefault();
-        this.$nextTick(() => { const el = this.$root.querySelector('.op-git-create .is-invalid'); if (el) el.focus(); });
+        this.$nextTick(() => { const el = this.repoErr() ? this.$root.querySelector('[data-gh-search]') : this.$root.querySelector('.op-git-create .is-invalid'); if (el) el.focus(); });
         return;
       }
       this.busy = true;
@@ -312,7 +305,6 @@ function gitRepos() {
     // connected GitHub accounts, gh.ready stays false on a panel that doesn't have them
     gh: { ready: false, accounts: [], repos: {} },
     via: 'url', account: '',
-    ghRepos: [], ghRepo: '', ghBranches: [], ghDefault: '', ghLoading: false, ghError: '', ghTruncated: false,
     async loadGh() {
       try {
         const res = await fetch('/git/github/accounts.json', { headers: { Accept: 'application/json' } });
@@ -333,26 +325,6 @@ function gitRepos() {
       if (!this.gh.accounts.length) return this.tried ? this.t.noAccount : '';
       if (!this.ghRepo) return this.tried ? this.t.noRepo : '';
       return /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}\/[A-Za-z0-9._-]{1,100}$/.test(this.ghRepo) ? '' : this.t.noRepo;
-    },
-    async loadRepos(refresh) {
-      if (!this.account) return;
-      this.ghLoading = true; this.ghError = ''; this.ghRepo = ''; this.ghBranches = []; this.ghDefault = '';
-      try {
-        const res = await fetch('/git/github/repos.json?account=' + encodeURIComponent(this.account) + (refresh ? '&refresh=1' : ''));
-        const data = await res.json();
-        if (data.error) { this.ghError = data.error; this.ghRepos = []; return; }
-        this.ghRepos = data.repos || []; this.ghTruncated = !!data.truncated;
-      } catch (e) { this.ghError = String(e); } finally { this.ghLoading = false; }
-    },
-    async loadBranches() {
-      this.ghBranches = []; this.ghDefault = '';
-      if (this.repoErr() || !this.ghRepo) return;
-      try {
-        const res = await fetch('/git/github/branches.json?account=' + encodeURIComponent(this.account) + '&repo=' + encodeURIComponent(this.ghRepo));
-        const data = await res.json();
-        if (data.error) { this.ghError = data.error; return; }
-        this.ghError = ''; this.ghBranches = data.branches || []; this.ghDefault = data.default_branch || '';
-      } catch (e) { this.ghError = String(e); }
     },
   });
 }
@@ -385,13 +357,13 @@ function gitRepos() {
 <div x-data="{ on: {{if .Enabled}}true{{else}}false{{end}} }" class="">
   <input type="hidden" name="actions_present" value="1">
   <label class="inline-flex items-center gap-2 text-sm cursor-pointer op-strong">
-    <input type="checkbox" name="actions_enabled" value="1" x-model="on">
+    <input class="op-check" type="checkbox" name="actions_enabled" value="1" x-model="on">
     {{.T.Get "Enable additional deploy actions"}}
   </label>
   <div x-show="on" x-cloak class="mt-3 grid grid-cols-1 lg:grid-cols-4 gap-4">
     <div>
       <label class="{{.Lbl}}">{{.T.Get "Run in container"}}</label>
-      <select name="actions_container" class="{{.In}}">
+      <select name="actions_container" class="op-select">
         {{$sel := .Container}}
         {{range .Containers}}<option value="{{.}}" {{if eq . $sel}}selected{{end}}>{{.}}</option>{{end}}
       </select>
@@ -482,7 +454,7 @@ function gitRepos() {
         <div>
           <label class="{{.Lbl}}">{{$T.Get "Branch"}}</label>
           {{if $r.Branches}}
-          <select name="branch" class="{{.In}}">{{range $r.Branches}}<option value="{{.}}" {{if eq . $r.Branch}}selected{{end}}>{{.}}</option>{{end}}</select>
+          <select name="branch" class="op-select">{{range $r.Branches}}<option value="{{.}}" {{if eq . $r.Branch}}selected{{end}}>{{.}}</option>{{end}}</select>
           {{else}}
           <input type="text" name="branch" value="{{$r.Branch}}" class="{{.In}}">
           {{end}}
@@ -495,7 +467,7 @@ function gitRepos() {
         <template x-if="link({{toJSON $r.Name}})">
           <div>
             <label class="{{.Lbl}}">{{$T.Get "GitHub account"}}</label>
-            <select name="account" data-gh-select class="{{.In}}">
+            <select name="account" data-gh-select class="op-select">
               <template x-if="link({{toJSON $r.Name}}).account_gone"><option value="" selected>{{$T.Get "Disconnected, pick an account"}}</option></template>
               <template x-for="a in gh.accounts" :key="a.id"><option :value="a.id" :selected="a.id === link({{toJSON $r.Name}}).account_id" x-text="a.title === a.login ? a.title : a.title + ' (' + a.login + ')'"></option></template>
             </select>
