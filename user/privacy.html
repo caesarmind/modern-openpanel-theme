@@ -1,0 +1,33 @@
+{{define "main_class"}}op-scope{{end}}
+{{define "page_tabs"}}{{template "op_page_tabs" .}}{{end}}
+{{define "alpine_plugins"}}{{end}}
+
+{{define "content"}}
+<!-- START templates/user/privacy.html -->
+
+<div class="op-content" aria-label="{{.T.Get "Privacy"}}">
+    <div class="op-page-head">
+        <div>
+            <h1 class="op-title">{{.T.Get "Privacy"}}</h1>
+            <p class="op-meta">{{.T.Get "Choose if what you use in the panel is counted."}}</p>
+        </div>
+    </div>
+
+    <form method="POST" action="/account/privacy" class="op-card" style="max-width:720px">
+        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}"/>
+        <div class="op-card-head"><h2>{{.T.Get "Usage stats"}}</h2></div>
+        <p class="op-meta">{{.T.Get "Your hosting provider counts which panel features are used."}}</p>
+        <label class="op-option" style="margin-top:16px">
+            <input type="checkbox" class="op-check" name="usage_stats" value="on"{{if .UsageCounted}} checked{{end}}>
+            <span><b>{{.T.Get "Include my account"}}</b>
+            <span class="op-hint">{{.T.Get "Only the feature and how often it was used are saved, never your files, domains or what you typed."}}</span></span>
+        </label>
+        <p class="op-hint" style="margin-top:16px">{{.T.Get "Your provider may share totals for the whole server with the OpenPanel project. They never include your name or domains, and nothing you did is in them while this is off."}}</p>
+        <div class="op-form-foot">
+            <button type="submit" class="op-btn op-btn-primary">{{.T.Get "Save"}}</button>
+        </div>
+    </form>
+</div>
+
+<!-- END templates/user/privacy.html -->
+{{end}}
